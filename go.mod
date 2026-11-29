@@ -6,7 +6,7 @@ go 1.27.4
 // including metadata-only nodes. Tidy prunes these explicit version floors.
 
 require (
-	github.com/marcuoli/go-hostdiscovery v1.6.0
+	github.com/marcuoli/go-hostdiscovery v1.6.1
 	github.com/marcuoli/go-oracle-net v0.1.1
 	github.com/marcuoli/go-sqltemplate v0.1.1
 	github.com/marcuoli/go-textoutput v0.1.1
@@ -14,7 +14,7 @@ require (
 )
 
 require (
-	codeberg.org/miekg/dns v0.6.143 // indirect
+	codeberg.org/miekg/dns v0.6.152 // indirect
 	github.com/acarl005/stripansi v0.0.0-20180116102854-5a71ef0e047d // indirect
 	github.com/apparentlymart/go-cidr v1.1.1 // indirect
 	github.com/caddyserver/certmagic v0.25.6 // indirect
@@ -73,7 +73,7 @@ require (
 	google.golang.org/protobuf v1.36.12 // indirect
 	lukechampine.com/uint128 v1.3.0 // indirect
 	modernc.org/cc/v3 v3.41.0 // indirect
-	modernc.org/cc/v4 v4.35.0 // indirect
+	modernc.org/cc/v4 v4.36.0 // indirect
 	modernc.org/ccgo/v3 v3.17.0 // indirect
 	modernc.org/ccgo/v4 v4.39.3 // indirect
 	modernc.org/fileutil v1.4.0 // indirect
@@ -81,9 +81,9 @@ require (
 	modernc.org/gc/v3 v3.2.1 // indirect
 	modernc.org/goabi0 v0.2.1 // indirect
 	modernc.org/lexer v1.0.5 // indirect
-	modernc.org/libc v1.82.13 // indirect
+	modernc.org/libc v1.82.14 // indirect
 	modernc.org/mathutil v1.7.1 // indirect
-	modernc.org/memory v1.13.0 // indirect
+	modernc.org/memory v1.13.1 // indirect
 	modernc.org/opt v0.2.0 // indirect
 	modernc.org/sortutil v1.2.1 // indirect
 	modernc.org/sqlite v1.63.0 // indirect

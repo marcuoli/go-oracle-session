@@ -60,8 +60,8 @@ connection lifetime.
 ## Go compatibility
 
 The shipping SDK, independent Oracle harness, and configured builds require
-Go 1.27.4. Go 1.27.3 rejects the SDK's released go-oracle-net dependency and
-the harness's released SDK dependency.
+Go 1.27.4. The selected go-hostdiscovery and go-oracle-net modules declare
+Go 1.27.4, as does the harness's released SDK dependency.
 
 **Production source builds are verified with Go 1.25.0.** The exact compiler
 built the SDK for Windows/amd64, Linux/amd64, and macOS/arm64. Both independent
