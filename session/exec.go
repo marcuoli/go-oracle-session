@@ -30,7 +30,7 @@ func (s *Session) exec(ctx, watchParent context.Context, statement Statement, op
 		return nil, safeError("exec", statement.Reference, err)
 	}
 	defer s.release()
-	if s.closing.Load() || s.closed || s.unusable {
+	if s.Retired() {
 		return nil, ErrUnavailable
 	}
 	text, err := s.statementText(statement)
@@ -48,7 +48,7 @@ func (s *Session) exec(ctx, watchParent context.Context, statement Statement, op
 		returnedErr = joinCauses(returnedErr, cleanupErr)
 		outcome, err := watch.Finish(returnedErr)
 		if (cleanupErr != nil && outcome.Health != sessioncancel.Reusable) || outcome.Health == sessioncancel.Unusable || (outcome.Cause != "none" && outcome.Health != sessioncancel.Reusable) || errors.Is(err, driver.ErrBadConn) || errors.Is(err, sql.ErrConnDone) {
-			s.unusable = true
+			s.unusable.Store(true)
 		}
 		returnedErr = safeError("exec", statement.Reference, err)
 		if returnedErr != nil {

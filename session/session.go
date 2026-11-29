@@ -107,7 +107,7 @@ type Session struct {
 	db               *sql.DB
 	connection       *sql.Conn
 	options          Options
-	closed, unusable bool
+	unusable         atomic.Bool
 	streamMu         sync.Mutex
 	activeStream     *Stream
 	streamFinalizers sync.WaitGroup
@@ -167,6 +167,14 @@ func Open(ctx context.Context, connector driver.Connector, options Options) (*Se
 	return &Session{db: pool, connection: connection, options: options, gate: gate, cursorErrors: cursorErrors, driverState: state}, nil
 }
 
+// Retired reports whether this session can no longer accept commands or Close
+// has started. It is safe to call concurrently and does not wait for active
+// operations or contact the driver. A false result leaves command admission to
+// the usual session checks. A nil session is retired.
+func (session *Session) Retired() bool {
+	return session == nil || session.closing.Load() || session.unusable.Load()
+}
+
 // Query runs one leased-connection command, never database/sql's retry helper.
 // Cursor cleanup and the cancellation watcher join before any result is returned.
 func (session *Session) Query(ctx context.Context, statement Statement) (Result, error) {
@@ -186,7 +194,7 @@ func (session *Session) query(ctx, watchParent context.Context, statement Statem
 		return Result{}, safeError("query", statement.Reference, err)
 	}
 	defer session.release()
-	if session.closing.Load() || session.closed || session.unusable {
+	if session.Retired() {
 		return Result{}, ErrUnavailable
 	}
 	text, err := session.statementText(statement)
@@ -205,7 +213,7 @@ func (session *Session) query(ctx, watchParent context.Context, statement Statem
 		returnedErr = joinCauses(returnedErr, cleanupErr)
 		outcome, err := watch.Finish(returnedErr)
 		if (cleanupErr != nil && outcome.Health != sessioncancel.Reusable) || outcome.Health == sessioncancel.Unusable || (outcome.Cause != "none" && outcome.Health != sessioncancel.Reusable) || errors.Is(err, driver.ErrBadConn) || errors.Is(err, sql.ErrConnDone) {
-			session.unusable = true
+			session.unusable.Store(true)
 		}
 		returnedErr = safeError("query", statement.Reference, err)
 		if returnedErr != nil {
@@ -285,7 +293,6 @@ func (session *Session) close(ctx context.Context, joinFinalizers bool) error {
 		session.closeErr = cleanup(ctx, session.options, func() error {
 			<-session.gate
 			defer session.release()
-			session.closed = true
 			connectionErr := session.connection.Close()
 			// database/sql already released a lease invalidated by ErrBadConn.
 			if errors.Is(connectionErr, sql.ErrConnDone) {

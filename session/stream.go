@@ -86,7 +86,7 @@ func (session *Session) startStream(parent, watchParent context.Context, stateme
 		return nil, err
 	}
 	acquired = true
-	if session.closing.Load() || session.closed || session.unusable {
+	if session.Retired() {
 		return nil, ErrUnavailable
 	}
 	watch, err := session.watchCommand(operation, watchParent)
@@ -153,7 +153,7 @@ func (session *Session) cancelActiveStream() {
 func (session *Session) available() bool {
 	<-session.gate
 	defer session.release()
-	return !session.closing.Load() && !session.closed && !session.unusable
+	return !session.Retired()
 }
 
 func (cursor *Stream) closeDriverRows(closeRows func() error) error {
@@ -192,7 +192,7 @@ func (cursor *Stream) finishWithSampleLocked(cause error, exhausted bool, finali
 	cursor.complete = exhausted && cause == nil
 	reusable := outcome.Health == sessioncancel.Reusable && !errors.Is(cause, driver.ErrBadConn) && !errors.Is(cause, sql.ErrConnDone)
 	if (cause != nil || (!cursor.complete && !qualified)) && !reusable {
-		cursor.session.unusable = true
+		cursor.session.unusable.Store(true)
 		disposeErr := cursor.session.options.Dispose()
 		cursor.sample.Evidence.TransportDiscarded = cursor.sample.Evidence.TransportDiscarded || disposeErr == nil
 		cause = joinCauses(cause, disposeErr)

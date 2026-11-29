@@ -309,7 +309,7 @@ func TestQueryWithOptionsPreparedFinalizerFailureAndNoReplay(t *testing.T) {
 		}
 	})
 	result, err := client.QueryWithOptions(t.Context(), statement(), session.QueryOptions{MaxRows: 2, MaxBytes: 20})
-	if !errors.Is(err, failure) || !reflect.DeepEqual(result, session.Result{}) || c.prepared.Load() != 1 || c.closed.Load() != 1 || strings.Contains(err.Error(), "private") {
+	if !errors.Is(err, failure) || errors.Is(err, session.ErrUnavailable) || !reflect.DeepEqual(result, session.Result{}) || c.prepared.Load() != 1 || c.closed.Load() != 1 || strings.Contains(err.Error(), "private") || !client.Retired() {
 		t.Fatal("prepared finalization lost", result, err)
 	}
 	if _, err = client.QueryWithOptions(t.Context(), statement(), session.QueryOptions{MaxRows: 2, MaxBytes: 20}); !errors.Is(err, session.ErrUnavailable) || c.prepared.Load() != 1 {

@@ -33,7 +33,7 @@ func (s *Session) WithDriver(ctx context.Context, callback DriverCallback) (retu
 		return safeError("driver", reference.Reference{}, err)
 	}
 	defer s.release()
-	if s.closing.Load() || s.closed || s.unusable {
+	if s.Retired() {
 		return ErrUnavailable
 	}
 	watch, err := sessioncancel.Start(operation, ctx, sessioncancel.Policy{Query: true, ParentGrace: min(100*time.Millisecond, s.options.CleanupTimeout)}, sessioncancel.Hooks{Dispose: s.options.Dispose})
@@ -43,12 +43,12 @@ func (s *Session) WithDriver(ctx context.Context, callback DriverCallback) (retu
 	completed := false
 	defer func() {
 		if !completed {
-			s.unusable = true
+			s.unusable.Store(true)
 			returnedErr = joinCauses(returnedErr, s.options.Dispose())
 		}
 		outcome, err := watch.Finish(returnedErr)
 		if outcome.Cause != "none" || errors.Is(err, driver.ErrBadConn) || errors.Is(err, sql.ErrConnDone) {
-			s.unusable = true
+			s.unusable.Store(true)
 		}
 		returnedErr = safeError("driver", reference.Reference{}, err)
 	}()

@@ -99,7 +99,7 @@ func (s *Session) beginTx(parent, admission context.Context, options TxOptions, 
 		return nil, err
 	}
 	acquired = true
-	if s.closing.Load() || s.closed || s.unusable {
+	if s.Retired() {
 		return nil, ErrUnavailable
 	}
 	if !s.driverState.capabilities.Transactions {
@@ -141,7 +141,7 @@ func (s *Session) beginTx(parent, admission context.Context, options TxOptions, 
 	}
 	if err != nil {
 		retire = true
-		s.unusable = true
+		s.unusable.Store(true)
 		_, err = watch.Finish(errors.Join(err, budget.Err()))
 		cancel()
 		return nil, err
@@ -278,7 +278,7 @@ func (tx *Tx) terminate(ctx context.Context, commit, callback bool) error {
 			// The gate joins driver I/O; finalizers additionally publish errors and
 			// return their nested lease after releasing that gate. Join both lifetimes.
 			tx.view.streamFinalizers.Wait()
-			if commit && !tx.view.unusable && tx.ctx.Err() == nil {
+			if commit && !tx.view.unusable.Load() && tx.ctx.Err() == nil {
 				terminalErr = tx.sql.Commit()
 			} else {
 				terminalErr = tx.sql.Rollback()
@@ -312,9 +312,9 @@ func (tx *Tx) terminate(ctx context.Context, commit, callback bool) error {
 			cleanupErr = joinCauses(cleanupErr, ErrOutcomeUnknown)
 		}
 		_, cleanupErr = tx.watch.Finish(cleanupErr)
-		unhealthy := tx.view.unusable || cleanupErr != nil || tx.ctx.Err() != nil || outcome == TxUnknown
+		unhealthy := tx.view.unusable.Load() || cleanupErr != nil || tx.ctx.Err() != nil || outcome == TxUnknown
 		if unhealthy {
-			tx.parent.unusable = true
+			tx.parent.unusable.Store(true)
 		}
 		tx.parent.streamMu.Lock()
 		if tx.parent.activeTx == tx {

@@ -157,8 +157,54 @@ func TestErrorProjectionDoesNotEchoCredentials(t *testing.T) {
 	c := &connection{queryErr: errors.New("oracle://private-user:private-password@private-host/service ORA-01031"), disposed: make(chan struct{})}
 	client := open(t, c, options(c))
 	_, err := client.Query(context.Background(), statement())
-	if err == nil || !strings.Contains(err.Error(), "ORA-01031") || strings.Contains(err.Error(), "private-") {
+	if !errors.Is(err, c.queryErr) || !strings.Contains(err.Error(), "ORA-01031") || strings.Contains(err.Error(), "private-") || client.Retired() {
 		t.Fatal("unsafe error projection")
+	}
+}
+
+func TestRetiredSnapshotDuringStreamAndClose(t *testing.T) {
+	if !(*session.Session)(nil).Retired() {
+		t.Fatal("nil session should not be available")
+	}
+	c := &connection{disposed: make(chan struct{})}
+	opts := options(c)
+	var client *session.Session
+	disposition := make(chan bool, 1)
+	opts.Dispose = func() error {
+		// Observe the state while Close is still finalizing the physical lease.
+		select {
+		case disposition <- client.Retired():
+		default:
+		}
+		return c.dispose()
+	}
+	client = open(t, c, opts)
+	if _, err := client.Stream(t.Context(), statement(), session.StreamOptions{}); err != nil {
+		t.Fatal(err)
+	}
+	snapshot := make(chan bool, 1)
+	go func() { snapshot <- client.Retired() }()
+	select {
+	case retired := <-snapshot:
+		if retired {
+			t.Fatal("active healthy stream retired its session")
+		}
+	case <-time.After(time.Second):
+		t.Fatal("retirement snapshot waited for the active stream")
+	}
+	if err := client.Close(t.Context()); err != nil {
+		t.Fatal(err)
+	}
+	select {
+	case retired := <-disposition:
+		if !retired {
+			t.Fatal("session was eligible after Close began")
+		}
+	default:
+		t.Fatal("Close did not dispose the lease")
+	}
+	if !client.Retired() || c.calls.Load() != 1 {
+		t.Fatal("retirement contacted the driver or changed after close")
 	}
 }
 
