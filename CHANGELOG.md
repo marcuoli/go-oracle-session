@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Retire the superseded Gitea GitHub mirror workflow. Public mirrors use the authenticated local sync helper.
+
 - Expose a nonblocking retirement snapshot for callers that schedule owned sessions. Cleanup failures retain their original diagnostics (#104).
 
 - Refresh the stable Go dependencies and qualify the independent Oracle harness against released SDK v0.27.0 (#102).
