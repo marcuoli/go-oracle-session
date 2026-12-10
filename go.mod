@@ -6,10 +6,10 @@ go 1.27.5
 // including metadata-only nodes. Tidy prunes these explicit version floors.
 
 require (
-	github.com/marcuoli/go-hostdiscovery v1.6.1
-	github.com/marcuoli/go-oracle-net v0.1.1
-	github.com/marcuoli/go-sqltemplate v0.1.1
-	github.com/marcuoli/go-textoutput v0.1.1
+	github.com/marcuoli/go-hostdiscovery v1.6.2
+	github.com/marcuoli/go-oracle-net v0.1.2
+	github.com/marcuoli/go-sqltemplate v0.1.2
+	github.com/marcuoli/go-textoutput v0.1.2
 	golang.org/x/text v0.45.0
 )
 
@@ -47,7 +47,7 @@ require (
 	github.com/mholt/acmez/v3 v3.1.7 // indirect
 	github.com/miekg/dns v1.1.74 // indirect
 	github.com/mmarkdown/mmark/v2 v2.2.49 // indirect
-	github.com/ncruces/go-strftime v1.2.0 // indirect
+	github.com/ncruces/go-strftime v1.2.1 // indirect
 	github.com/oschwald/geoip2-golang/v2 v2.5.0 // indirect
 	github.com/oschwald/maxminddb-golang/v2 v2.9.1 // indirect
 	github.com/prometheus/client_golang v1.25.0 // indirect

@@ -4,7 +4,7 @@ go 1.27.5
 
 require (
 	github.com/marcuoli/go-oracle-session v0.28.0
-	github.com/marcuoli/go-sqltemplate v0.1.1
+	github.com/marcuoli/go-sqltemplate v0.1.2
 	github.com/sijms/go-ora/v2 v2.9.0
 	github.com/sijms/go-ora/v3 v3.0.1
 )
@@ -19,6 +19,7 @@ require (
 	github.com/Azure/azure-sdk-for-go/sdk/security/keyvault/azkeys v1.6.0 // indirect
 	github.com/AzureAD/microsoft-authentication-library-for-go v1.10.1 // indirect
 	github.com/BurntSushi/toml v1.6.0 // indirect
+	github.com/acarl005/stripansi v0.0.0-20180116102854-5a71ef0e047d // indirect
 	github.com/clipperhouse/uax29/v2 v2.7.0 // indirect
 	github.com/creack/pty v1.1.24 // indirect
 	github.com/dustin/go-humanize v1.1.0 // indirect
@@ -38,8 +39,9 @@ require (
 	github.com/klauspost/compress v1.20.5 // indirect
 	github.com/kr/pretty v0.3.1 // indirect
 	github.com/lib/pq v1.12.3 // indirect
-	github.com/marcuoli/go-hostdiscovery v1.6.1 // indirect
-	github.com/marcuoli/go-oracle-net v0.1.1 // indirect
+	github.com/marcuoli/go-hostdiscovery v1.6.2 // indirect
+	github.com/marcuoli/go-oracle-net v0.1.2 // indirect
+	github.com/marcuoli/go-textoutput v0.1.2 // indirect
 	github.com/mattn/go-isatty v0.0.24 // indirect
 	github.com/mattn/go-runewidth v0.0.32 // indirect
 	github.com/mattn/go-sqlite3 v1.14.53 // indirect
@@ -47,7 +49,7 @@ require (
 	github.com/miekg/dns v1.1.74 // indirect
 	github.com/mmarkdown/mmark/v2 v2.2.49 // indirect
 	github.com/montanaflynn/stats v0.15.0 // indirect
-	github.com/ncruces/go-strftime v1.2.0 // indirect
+	github.com/ncruces/go-strftime v1.2.1 // indirect
 	github.com/oschwald/maxminddb-golang/v2 v2.9.1 // indirect
 	github.com/remyoudompheng/bigfft v0.0.0-20230129092748-24d4a6f8daec // indirect
 	github.com/rogpeppe/go-internal v1.16.0 // indirect
