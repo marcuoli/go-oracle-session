@@ -1,6 +1,6 @@
 # go-oracle-session
 
-![Module/build Go 1.27.4](https://img.shields.io/badge/module%2Fbuild-Go%201.27.4-00ADD8)
+![Module/build Go 1.27.5](https://img.shields.io/badge/module%2Fbuild-Go%201.27.5-00ADD8)
 ![Production source builds verified with Go 1.25.0](https://img.shields.io/badge/production%20source%20build-Go%201.25.0%20verified-2ea44f)
 
 Reusable single-session query ownership, cancellation evidence, direct socket tracking and strict credential-bearing connection inventory. Use the functional imports `session`, `cancel`, `transport` and `inventory`.
@@ -32,7 +32,7 @@ and are each bounded to 4096 bytes of valid UTF-8 without control characters.
 Admission does not expand paths, open wallet files or resolve credentials;
 callers own that work. Existing Parse, ReadFile, Entry and Options remain unchanged.
 
-The unchanged shipping module and current build require Go 1.27.4. Run `scripts/validate.ps1 -Race -Scan` or `scripts/validate.sh --race --scan` with configured external development storage. `examples/inventory` demonstrates synthetic parsing without contacting a database. See [architecture](docs/architecture.md), [comments](CONTRIBUTING.md) and [delivery](docs/code-management.md).
+The shipping module and configured builds require Go 1.27.5. Run `scripts/validate.ps1 -Race -Scan` or `scripts/validate.sh --race --scan` with configured external development storage. `examples/inventory` demonstrates synthetic parsing without contacting a database. See [architecture](docs/architecture.md), [comments](CONTRIBUTING.md) and [delivery](docs/code-management.md).
 
 ## Oracle compatibility
 
@@ -60,8 +60,7 @@ connection lifetime.
 ## Go compatibility
 
 The shipping SDK, independent Oracle harness, and configured builds require
-Go 1.27.4. The selected go-hostdiscovery and go-oracle-net modules declare
-Go 1.27.4, as does the harness's released SDK dependency.
+Go 1.27.5. This is the requirement declared by both shipped module manifests.
 
 **Production source builds are verified with Go 1.25.0.** The exact compiler
 built the SDK for Windows/amd64, Linux/amd64, and macOS/arm64. Both independent
@@ -71,7 +70,7 @@ compiler rejects the SDK's use of [sync.WaitGroup.Go](https://pkg.go.dev/sync#Wa
 The full SDK test suite passed with Go 1.27.0 on Windows/amd64. Go 1.26.11
 rejects retained-driver test literals that name promoted struct fields.
 These source checks used byte-verified copies of the selected packages in
-isolated GOPATH snapshots. The Go 1.27.4 module requirement and native Oracle
+isolated GOPATH snapshots. The Go 1.27.5 module requirement and native Oracle
 qualification are separate.
 
 License: UPL 1.0.

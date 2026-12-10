@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Refresh Go to 1.27.5, govulncheck to v1.11.0, and released SDK and Oracle harness dependencies (#108).
+
 - Retire the superseded Gitea GitHub mirror workflow. Public mirrors use the authenticated local sync helper.
 
 - Expose a nonblocking retirement snapshot for callers that schedule owned sessions. Cleanup failures retain their original diagnostics (#104).

@@ -33,9 +33,9 @@ export TMPDIR="$project/tmp/validate-$run" TEMP="$project/tmp/validate-$run" TMP
 export GOTMPDIR="$TMPDIR/go-build" GOCACHE="$project/caches/go-build" GOMODCACHE="$project/caches/go-modules"
 output="$project/artifacts/runs/validate-$run"
 mkdir -p "$TMPDIR" "$GOTMPDIR" "$GOCACHE" "$GOMODCACHE" "$output"
-export GOWORK=off GOFLAGS=-mod=readonly GOTOOLCHAIN=go1.27.4 CGO_ENABLED=0
+export GOWORK=off GOFLAGS=-mod=readonly GOTOOLCHAIN=go1.27.5 CGO_ENABLED=0
 unset GOOS GOARCH
-[[ "$(go env GOVERSION)" == go1.27.4 ]]
+[[ "$(go env GOVERSION)" == go1.27.5 ]]
 go_root="$(go env GOROOT)"
 format_output="$("$go_root/bin/gofmt" -l .)"
 if [[ -n "$format_output" ]]; then printf 'Formatting required:\n%s\n' "$format_output" >&2; exit 1; fi
@@ -51,11 +51,11 @@ go list -m -json all > "$output/modules.json"
 printf 'nativeHarness=%s\nbuildTags=%s\n' "${native:-false}" "${tags:-none}" > "$output/validation-options.txt"
 if $scan; then
   if [[ -n "$native" ]]; then
-    go run golang.org/x/vuln/cmd/govulncheck@v1.10.0 -test "-tags=$tags" ./...
+    go run golang.org/x/vuln/cmd/govulncheck@v1.11.0 -test "-tags=$tags" ./...
   else
-    go run golang.org/x/vuln/cmd/govulncheck@v1.10.0 ./...
+    go run golang.org/x/vuln/cmd/govulncheck@v1.11.0 ./...
   fi
-  go run golang.org/x/vuln/cmd/govulncheck@v1.10.0 -mode=binary "$output/$binary_name"
+  go run golang.org/x/vuln/cmd/govulncheck@v1.11.0 -mode=binary "$output/$binary_name"
 fi
 if [[ -n "$native" ]]; then printf 'Native harness validation is offline; no database qualification was performed.\n'; fi
 printf 'Validation passed. Evidence: %s\n' "$output"
