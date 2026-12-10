@@ -2,7 +2,7 @@
 
 This opt-in test module exercises released go-oracle-session with official
 upstream drivers. It keeps concrete driver dependencies out of the main library.
-Use Go 1.27.4, GOWORK=off and project-owned external scratch/cache/output paths.
+Use Go 1.27.5, GOWORK=off and project-owned external scratch/cache/output paths.
 Do not add local replacements to this module or treat a skipped native test as
 qualification. The source repository tracks exact native evidence and outstanding qualification separately.
 

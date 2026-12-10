@@ -1,6 +1,6 @@
 # Contributing
 
-Use Go 1.27.4 and keep changes focused. Public library behavior must be independent of any particular consuming application. Read [code management](docs/code-management.md) and [architecture](docs/architecture.md).
+Use Go 1.27.5 and keep changes focused. Public library behavior must be independent of any particular consuming application. Read [code management](docs/code-management.md) and [architecture](docs/architecture.md).
 
 ## Code comments
 
