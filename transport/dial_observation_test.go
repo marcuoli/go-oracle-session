@@ -31,6 +31,8 @@ func TestDialContextObservesOriginalTCPConnection(t *testing.T) {
 			if ctx.Value(contextKey{}) != "original" || target != address {
 				return errors.New("dial did not receive the caller's context or address")
 			}
+			// Keep the dial open long enough to measure on clocks with coarse resolution.
+			time.Sleep(20 * time.Millisecond)
 			return nil
 		},
 	}
