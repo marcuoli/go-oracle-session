@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Refresh stable dependencies for the SDK and the independent Oracle harness (#110).
+
 - Refresh Go to 1.27.5, govulncheck to v1.11.0, and released SDK and Oracle harness dependencies (#108).
 
 - Retire the superseded Gitea GitHub mirror workflow. Public mirrors use the authenticated local sync helper.
