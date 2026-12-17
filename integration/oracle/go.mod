@@ -3,7 +3,7 @@ module github.com/marcuoli/go-oracle-session/integration/oracle
 go 1.27.5
 
 require (
-	github.com/marcuoli/go-oracle-session v0.28.1
+	github.com/marcuoli/go-oracle-session v0.28.2
 	github.com/marcuoli/go-sqltemplate v0.1.2
 	github.com/sijms/go-ora/v2 v2.9.0
 	github.com/sijms/go-ora/v3 v3.0.1
@@ -20,8 +20,11 @@ require (
 	github.com/AzureAD/microsoft-authentication-library-for-go v1.10.1 // indirect
 	github.com/BurntSushi/toml v1.6.0 // indirect
 	github.com/acarl005/stripansi v0.0.0-20180116102854-5a71ef0e047d // indirect
+	github.com/alecthomas/chroma/v2 v2.27.0 // indirect
+	github.com/alecthomas/repr v0.5.4 // indirect
 	github.com/clipperhouse/uax29/v2 v2.7.0 // indirect
 	github.com/creack/pty v1.1.24 // indirect
+	github.com/dlclark/regexp2/v2 v2.14.0 // indirect
 	github.com/dustin/go-humanize v1.1.0 // indirect
 	github.com/go-crypt/x v0.4.17 // indirect
 	github.com/go-krb5/x v0.4.1 // indirect
@@ -55,6 +58,7 @@ require (
 	github.com/rogpeppe/go-internal v1.16.0 // indirect
 	github.com/shopspring/decimal v1.6.0 // indirect
 	github.com/stretchr/objx v0.9.0 // indirect
+	github.com/yuin/goldmark v1.8.8 // indirect
 	github.com/zeebo/blake3 v0.3.0 // indirect
 	golang.org/x/crypto v0.62.0 // indirect
 	golang.org/x/mod v0.44.0 // indirect

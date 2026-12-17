@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Refresh Goldmark and Chroma across both module graphs, and test the independent Oracle harness against released SDK v0.28.2 (#112).
+
 - Refresh stable dependencies for the SDK and the independent Oracle harness (#110).
 
 - Refresh Go to 1.27.5, govulncheck to v1.11.0, and released SDK and Oracle harness dependencies (#108).
