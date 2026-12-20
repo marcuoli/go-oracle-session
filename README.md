@@ -114,6 +114,11 @@ session cleanup. Retiring unusable sessions reduces pool capacity; exhaustion
 returns ErrUnavailable. There is no automatic SQL replay, reconnection or recovery
 policy. Callers decide whether and when to construct a new admitted pool.
 
+Callers may opt into bounded connection admission with `session.RecoverReadOnly`
+before starting read-only work. Supply the original service, any approved alternate
+routes and verification on the acquired physical connection. A rejected candidate
+is retired before another attempt. SQL executed after admission is never replayed.
+
 The original Session.Open/Query options and exact result behavior remain stable.
 Native driver/version/platform qualification remains the consuming application's work.
 
