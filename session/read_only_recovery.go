@@ -217,7 +217,7 @@ func ConfirmReadOnlyListenerRefusal(failure, observedRefusal, cleanupErr error) 
 		return errors.Join(failure, cleanupErr)
 	}
 	value := reflect.ValueOf(observedRefusal)
-	if value.Kind() != reflect.Pointer || value.IsNil() {
+	if value.Kind() != reflect.Pointer || value.IsNil() || value.Type().Elem().Size() == 0 {
 		return failure
 	}
 	if readOnlyRefusalLeaf(failure) != observedRefusal {

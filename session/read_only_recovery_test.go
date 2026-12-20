@@ -100,6 +100,10 @@ type valueListenerError string
 
 func (e valueListenerError) Error() string { return string(e) }
 
+type zeroSizeListenerError struct{}
+
+func (*zeroSizeListenerError) Error() string { return "ORA-12521: instance is not registered" }
+
 type cyclicListenerError struct{}
 
 func (e *cyclicListenerError) Error() string { return "ORA-12521: instance is not registered" }
@@ -112,6 +116,7 @@ func TestRecoverReadOnlyRejectsMixedOrUnprovenRefusals(t *testing.T) {
 	cleanup := errors.New("disposal failed")
 	unverified := errors.New(listener.Error())
 	equalValue := valueListenerError(listener.Error())
+	zeroSize := &zeroSizeListenerError{}
 	type rejection struct {
 		name    string
 		failure error
@@ -119,6 +124,7 @@ func TestRecoverReadOnlyRejectsMixedOrUnprovenRefusals(t *testing.T) {
 	noRetry := []rejection{
 		{"raw listener-shaped error", listener},
 		{"non-pointer witness", session.ConfirmReadOnlyListenerRefusal(equalValue, equalValue, nil)},
+		{"zero-size pointer witness", session.ConfirmReadOnlyListenerRefusal(zeroSize, zeroSize, nil)},
 		{"identical observer error text", session.ConfirmReadOnlyListenerRefusal(unverified, listener, nil)},
 		{"wrapped untyped close failure", session.ConfirmReadOnlyListenerRefusal(fmt.Errorf("cleanup failed: %w", listener), listener, nil)},
 		{"joined close failure", session.ConfirmReadOnlyListenerRefusal(errors.Join(listener, cleanup), listener, nil)},
