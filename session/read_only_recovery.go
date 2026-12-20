@@ -205,7 +205,7 @@ func (route readOnlyRoute) afterListenerRefusal(err error) readOnlyRoute {
 }
 
 // ConfirmReadOnlyListenerRefusal marks a final dial failure as eligible for
-// an approved route change. observedRefusal must be the original error from a
+// an approved route change. observedRefusal must be the original error pointer from a
 // positively observed pre-authentication listener refusal on that same dial.
 // The caller must have joined admission and verified physical disposal before
 // calling this function. Pass any disposal error as cleanupErr. Ordinary
@@ -216,11 +216,11 @@ func ConfirmReadOnlyListenerRefusal(failure, observedRefusal, cleanupErr error) 
 	if cleanupErr != nil {
 		return errors.Join(failure, cleanupErr)
 	}
-	if observedRefusal == nil || !reflect.ValueOf(observedRefusal).Comparable() {
+	value := reflect.ValueOf(observedRefusal)
+	if value.Kind() != reflect.Pointer || value.IsNil() {
 		return failure
 	}
-	leaf := readOnlyRefusalLeaf(failure)
-	if leaf == nil || !reflect.ValueOf(leaf).Comparable() || leaf != observedRefusal {
+	if readOnlyRefusalLeaf(failure) != observedRefusal {
 		return failure
 	}
 	if code := readOnlyListenerCode(observedRefusal); code != "" {
@@ -272,7 +272,7 @@ func readOnlyRefusalLeaf(err error) error {
 	return nil
 }
 
-var readOnlyListenerToken = regexp.MustCompile("\\b(?:ORA|TNS)-[0-9]{5}\\b")
+var readOnlyListenerToken = regexp.MustCompile("(?i)\\b(?:ORA|TNS)-[0-9]{5}\\b")
 
 func readOnlyListenerCode(refusal error) string {
 	message := refusal.Error()

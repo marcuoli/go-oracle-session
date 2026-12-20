@@ -1,6 +1,7 @@
 package compat
 
 import (
+	"bytes"
 	"context"
 	"database/sql/driver"
 	"encoding/binary"
@@ -218,35 +219,24 @@ func (c *readOnlySocket) observe(bytes []byte) {
 	}
 }
 
-var tnsRefusalAttribute = regexp.MustCompile("(?i)\\(\\s*(ERR|CODE)\\s*=\\s*([0-9]+)\\s*\\)")
-var tnsRefusalDiagnostic = regexp.MustCompile("(?i)\\b(?:ORA|TNS)-([0-9]{5})\\b")
+// Accept complete listener error descriptors in the native refusal format.
+// A partial match could hide another error after the reported listener code.
+var tnsRefusalDescriptor = regexp.MustCompile(
+	"(?i)^\\s*\\(\\s*DESCRIPTION\\s*=\\s*" +
+		"(?:\\(\\s*TMP\\s*=\\s*\\)\\s*)?" +
+		"(?:\\(\\s*VSNNUM\\s*=\\s*[0-9]{1,10}\\s*\\)\\s*)?" +
+		"\\(\\s*ERR\\s*=\\s*(12514|12521|12541)\\s*\\)\\s*" +
+		"(?:\\(\\s*ERROR_STACK\\s*=\\s*\\(\\s*ERROR\\s*=\\s*" +
+		"\\(\\s*CODE\\s*=\\s*([0-9]{5})\\s*\\)\\s*" +
+		"(?:\\(\\s*EMFI\\s*=\\s*[0-9]{1,10}\\s*\\)\\s*)?" +
+		"\\)\\s*\\)\\s*)?\\)\\s*$",
+)
 
 func tnsRefusalCode(descriptor []byte) int {
-	var code int
-	primary := false
-	for _, match := range tnsRefusalAttribute.FindAllSubmatch(descriptor, -1) {
-		value, _ := strconv.Atoi(string(match[2]))
-		if value != 12514 && value != 12521 && value != 12541 {
-			return 0
-		}
-		if code != 0 && code != value {
-			return 0
-		}
-		if strings.EqualFold(string(match[1]), "ERR") {
-			if primary {
-				return 0
-			}
-			primary = true
-		}
-		code = value
-	}
-	if !primary {
+	fields := tnsRefusalDescriptor.FindSubmatch(descriptor)
+	if len(fields) != 3 || len(fields[2]) != 0 && !bytes.Equal(fields[1], fields[2]) {
 		return 0
 	}
-	for _, match := range tnsRefusalDiagnostic.FindAllSubmatch(descriptor, -1) {
-		if value, _ := strconv.Atoi(string(match[1])); value != code {
-			return 0
-		}
-	}
+	code, _ := strconv.Atoi(string(fields[1]))
 	return code
 }

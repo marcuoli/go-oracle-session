@@ -96,6 +96,10 @@ func TestRecoverReadOnlyListenerRoutes(t *testing.T) {
 	}
 }
 
+type valueListenerError string
+
+func (e valueListenerError) Error() string { return string(e) }
+
 type cyclicListenerError struct{}
 
 func (e *cyclicListenerError) Error() string { return "ORA-12521: instance is not registered" }
@@ -107,12 +111,14 @@ func TestRecoverReadOnlyRejectsMixedOrUnprovenRefusals(t *testing.T) {
 	marked := session.ConfirmReadOnlyListenerRefusal(listener, listener, nil)
 	cleanup := errors.New("disposal failed")
 	unverified := errors.New(listener.Error())
+	equalValue := valueListenerError(listener.Error())
 	type rejection struct {
 		name    string
 		failure error
 	}
 	noRetry := []rejection{
 		{"raw listener-shaped error", listener},
+		{"non-pointer witness", session.ConfirmReadOnlyListenerRefusal(equalValue, equalValue, nil)},
 		{"identical observer error text", session.ConfirmReadOnlyListenerRefusal(unverified, listener, nil)},
 		{"wrapped untyped close failure", session.ConfirmReadOnlyListenerRefusal(fmt.Errorf("cleanup failed: %w", listener), listener, nil)},
 		{"joined close failure", session.ConfirmReadOnlyListenerRefusal(errors.Join(listener, cleanup), listener, nil)},
@@ -125,6 +131,7 @@ func TestRecoverReadOnlyRejectsMixedOrUnprovenRefusals(t *testing.T) {
 	for _, message := range []string{
 		"ORA-12521: instance is not registered\ncleanup failed",
 		"ORA-12521: instance is not registered, ORA-01017: invalid credential",
+		"ORA-12521: instance is not registered, ora-01017: invalid credential",
 		"diagnostic mentions ORA-12521",
 		"ORA-125210: different numeric code",
 		"ORA-01017: invalid credential",

@@ -26,7 +26,7 @@ func testRefusalPacket(body string) []byte {
 }
 
 func TestReadOnlySocketObservesOnlyFirstCompleteRefusal(t *testing.T) {
-	refusal := testRefusalPacket("(DESCRIPTION=(ERR=12521)(ERROR_STACK=(ERROR=(CODE=12521))))")
+	refusal := testRefusalPacket("(DESCRIPTION=(TMP=)(VSNNUM=318771200)(ERR=12521)(ERROR_STACK=(ERROR=(CODE=12521)(EMFI=4))))")
 	for split := range len(refusal) + 1 {
 		socket := &readOnlySocket{}
 		socket.observe(refusal[:split])
@@ -40,6 +40,10 @@ func TestReadOnlySocketObservesOnlyFirstCompleteRefusal(t *testing.T) {
 	for _, packet := range [][]byte{
 		testRefusalPacket("(DESCRIPTION=(ERR=12521)(ERROR_STACK=(ERROR=(CODE=1017))))"),
 		testRefusalPacket("(DESCRIPTION=(ERR=12521)(ERR=12521))"),
+		testRefusalPacket("(ERR=12521)"),
+		testRefusalPacket("(DESCRIPTION=(ERR=12521)"),
+		testRefusalPacket("(DESCRIPTION=(ERR=12521)) trailing material"),
+		testRefusalPacket("(DESCRIPTION=(ERR=12521)(ERROR_STACK=(ERR=1017)))"),
 		testRefusalPacket("(DESCRIPTION=(ERR=12521)(OTHER=ora-01017))"),
 		testRefusalPacket("(DESCRIPTION=(ERROR_STACK=(ERROR=(CODE=12521))))"),
 		append([]byte{0, 8, 0, 0, byte(legacyNetwork.ACCEPT), 0, 0, 0}, refusal...),
