@@ -43,8 +43,8 @@ type ReadOnlyCandidate[T any] struct {
 }
 
 // ReadOnlyDial performs one contextual connection admission on one approved
-// route. It must report the listener refusal from admission itself and finish
-// cleanup of a failed dial before returning a nil candidate.
+// route. Only ConfirmReadOnlyListenerRefusal can authorize another route after
+// a failed dial. The dial must finish disposal before returning a nil candidate.
 // If it returns a candidate with an error, recovery discards it and stops.
 type ReadOnlyDial[T any] func(context.Context) (*ReadOnlyCandidate[T], error)
 
@@ -78,8 +78,8 @@ const (
 )
 
 // RecoverReadOnly admits a verified connection before the caller's read-only work.
-// It retries only clean listener refusals with an approved route or a positively
-// verified RAC redirect. A 12521 refusal or verified redirect from the selector
+// It retries only confirmed listener refusals with an approved route or a
+// positively verified RAC redirect. A 12521 refusal or verified redirect from the selector
 // moves to the original Service. The helper does not synthesize
 // routes, authorize SQL, or replay work on an already admitted connection.
 func RecoverReadOnly[T any](ctx context.Context, options ReadOnlyRecovery[T]) (*ReadOnlyCandidate[T], error) {
@@ -112,7 +112,7 @@ func RecoverReadOnly[T any](ctx context.Context, options ReadOnlyRecovery[T]) (*
 			if candidate == nil || candidate.Discard == nil {
 				return nil, ErrReadOnlyCandidate
 			}
-			identity, verifyErr := options.Verify(ctx, candidate.Value)
+			identity, verifyErr := verifyReadOnlyCandidate(ctx, candidate, options.Verify)
 			if canceled := ctx.Err(); canceled != nil {
 				return nil, discardReadOnlyCandidate(candidate, errors.Join(canceled, verifyErr))
 			}
@@ -146,6 +146,19 @@ func RecoverReadOnly[T any](ctx context.Context, options ReadOnlyRecovery[T]) (*
 	}
 }
 
+func verifyReadOnlyCandidate[T any](ctx context.Context, candidate *ReadOnlyCandidate[T], verify func(context.Context, T) (ReadOnlyIdentity, error)) (ReadOnlyIdentity, error) {
+	returned := false
+	defer func() {
+		// The verifier can panic while recovery still owns the candidate.
+		if !returned {
+			_ = candidate.Discard()
+		}
+	}()
+	identity, err := verify(ctx, candidate.Value)
+	returned = true
+	return identity, err
+}
+
 func discardReadOnlyCandidate[T any](candidate *ReadOnlyCandidate[T], cause error) error {
 	if candidate == nil {
 		return cause
@@ -175,8 +188,9 @@ func waitReadOnlyBackoff(ctx context.Context, delay time.Duration) error {
 
 func (route readOnlyRoute) afterListenerRefusal(err error) readOnlyRoute {
 	// Alternate routes are terminal on refusal. They cannot form a fallback loop.
-	if route == readOnlyService || route == readOnlySelector {
-		switch cleanReadOnlyListenerCode(err) {
+	refusal, confirmed := err.(readOnlyListenerRefusal)
+	if confirmed && (route == readOnlyService || route == readOnlySelector) {
+		switch refusal.code {
 		case "12521":
 			if route == readOnlySelector {
 				return readOnlyService
@@ -190,61 +204,91 @@ func (route readOnlyRoute) afterListenerRefusal(err error) readOnlyRoute {
 	return readOnlyNoRoute
 }
 
-var readOnlyListenerToken = regexp.MustCompile("\\b(?:ORA|TNS)-[0-9]{5}\\b")
-
-func cleanReadOnlyListenerCode(err error) string {
-	var chain []error
-	for err != nil && len(chain) < 64 {
-		value := reflect.ValueOf(err)
-		if value.Kind() == reflect.Pointer && value.IsNil() {
-			return ""
-		}
-		switch err.(type) {
-		case *net.OpError, *net.DNSError:
-			return ""
-		}
-		chain = append(chain, err)
-		if multi, ok := err.(interface{ Unwrap() []error }); ok {
-			children := multi.Unwrap()
-			// A single-child join carries only one cause. Multiple children may
-			// conceal a failed close or authentication behind a listener code.
-			if len(children) != 1 {
-				return ""
-			}
-			err = children[0]
-			continue
-		}
-		next := errors.Unwrap(err)
-		if next == nil {
-			return readOnlyListenerCodeFromChain(chain)
-		}
-		err = next
+// ConfirmReadOnlyListenerRefusal marks a final dial failure as eligible for
+// an approved route change. observedRefusal must be the original error from a
+// positively observed pre-authentication listener refusal on that same dial.
+// The caller must have joined admission and verified physical disposal before
+// calling this function. Pass any disposal error as cleanupErr. Ordinary
+// diagnostic, observer, or session errors alone are insufficient evidence.
+// If evidence is incomplete, the original failure and any cleanup error are
+// returned without authorizing a retry. Return the result directly from ReadOnlyDial.
+func ConfirmReadOnlyListenerRefusal(failure, observedRefusal, cleanupErr error) error {
+	if cleanupErr != nil {
+		return errors.Join(failure, cleanupErr)
 	}
-	return ""
+	if observedRefusal == nil || !reflect.ValueOf(observedRefusal).Comparable() {
+		return failure
+	}
+	leaf := readOnlyRefusalLeaf(failure)
+	if leaf == nil || !reflect.ValueOf(leaf).Comparable() || leaf != observedRefusal {
+		return failure
+	}
+	if code := readOnlyListenerCode(observedRefusal); code != "" {
+		return readOnlyListenerRefusal{cause: failure, code: code}
+	}
+	return failure
 }
 
-func readOnlyListenerCodeFromChain(chain []error) string {
-	const maxMessageBytes = 16 * 1024
-	leaf := chain[len(chain)-1].Error()
-	if len(leaf) > maxMessageBytes || strings.ContainsAny(leaf, "\r\n") {
+type readOnlyListenerRefusal struct {
+	cause error
+	code  string
+}
+
+func (e readOnlyListenerRefusal) Error() string { return e.cause.Error() }
+func (e readOnlyListenerRefusal) Unwrap() error { return e.cause }
+
+var readOnlyJoinType = reflect.TypeOf(errors.Join(errors.New("cause")))
+
+func readOnlyRefusalLeaf(err error) error {
+	// Accept only the wrappers used by Open and the standard one-cause join.
+	// A free-form context wrapper could conceal a failed observer or close.
+	for depth := 0; err != nil && depth < 64; depth++ {
+		value := reflect.ValueOf(err)
+		if value.Kind() == reflect.Pointer && value.IsNil() {
+			return nil
+		}
+		switch {
+		case value.Type() == readOnlyJoinType:
+			causes := err.(interface{ Unwrap() []error }).Unwrap()
+			if len(causes) != 1 {
+				return nil
+			}
+			err = causes[0]
+		default:
+			if operation, ok := err.(*Error); ok {
+				if depth != 0 || operation.Operation != "connect" {
+					return nil
+				}
+				err = operation.Unwrap()
+				continue
+			}
+			switch err.(type) {
+			case interface{ Unwrap() error }, interface{ Unwrap() []error }, *net.OpError, *net.DNSError:
+				return nil
+			}
+			return err
+		}
+	}
+	return nil
+}
+
+var readOnlyListenerToken = regexp.MustCompile("\\b(?:ORA|TNS)-[0-9]{5}\\b")
+
+func readOnlyListenerCode(refusal error) string {
+	message := refusal.Error()
+	if len(message) > 16*1024 || strings.ContainsAny(message, "\r\n") {
 		return ""
 	}
-	leaf = strings.TrimSpace(leaf)
-	tokens := readOnlyListenerToken.FindAllString(leaf, 2)
-	if len(tokens) != 1 || (leaf != tokens[0] && !strings.HasPrefix(leaf, tokens[0]+":")) {
+	message = strings.TrimSpace(message)
+	tokens := readOnlyListenerToken.FindAllString(message, 2)
+	if len(tokens) != 1 || (message != tokens[0] && !strings.HasPrefix(message, tokens[0]+":")) {
 		return ""
 	}
 	code := tokens[0][4:]
-	for _, wrapper := range chain[:len(chain)-1] {
-		message := wrapper.Error()
-		if len(message) > maxMessageBytes || strings.ContainsAny(message, "\r\n") {
-			return ""
-		}
-		for _, token := range readOnlyListenerToken.FindAllString(message, -1) {
-			if token[4:] != code {
-				return ""
-			}
-		}
+	switch code {
+	case "12514", "12521", "12541":
+		return code
+	default:
+		return ""
 	}
-	return code
 }

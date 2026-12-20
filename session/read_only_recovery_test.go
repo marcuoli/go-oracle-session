@@ -28,7 +28,7 @@ func TestRecoverReadOnlyListenerRoutes(t *testing.T) {
 		want                 []string
 		wantErr              error
 	}{
-		{"selector to original service", fmt.Errorf("dial: %w", errors.Join(refusedSelector)), true, "", 2, nil, []string{"selector", "service"}, nil},
+		{"selector to original service", refusedSelector, true, "", 2, nil, []string{"selector", "service"}, nil},
 		{"ordinary service never guesses a new route", refusedSelector, false, "listener", 2, nil, []string{"service"}, refusedSelector},
 		{"explicit service alternate", refusedService, false, "service", 2, nil, []string{"service", "alternate service"}, nil},
 		{"explicit listener alternate", refusedListener, true, "listener", 2, nil, []string{"selector", "alternate listener"}, nil},
@@ -46,7 +46,7 @@ func TestRecoverReadOnlyListenerRoutes(t *testing.T) {
 				return func(context.Context) (*session.ReadOnlyCandidate[string], error) {
 					calls = append(calls, name)
 					if refusal != nil {
-						return nil, refusal
+						return nil, session.ConfirmReadOnlyListenerRefusal(errors.Join(refusal), refusal, nil)
 					}
 					return &session.ReadOnlyCandidate[string]{Value: name, Discard: func() error {
 						disposed++
@@ -104,21 +104,44 @@ func (e *cyclicListenerError) Unwrap() error { return e }
 func TestRecoverReadOnlyRejectsMixedOrUnprovenRefusals(t *testing.T) {
 	listener := errors.New("ORA-12521: instance is not registered")
 	var typedNil *cyclicListenerError
-	noRetry := []error{
-		errors.Join(listener, errors.New("cleanup failed")),
-		errors.Join(listener, listener),
-		errors.Join(listener, context.DeadlineExceeded),
-		errors.New("ORA-12521: instance is not registered\ncleanup failed"),
-		errors.New("ORA-12521: instance is not registered, ORA-01017: invalid credential"),
-		errors.New("diagnostic mentions ORA-12521"),
-		errors.New("ORA-125210: different numeric code"),
-		fmt.Errorf("ORA-01017: %w", listener),
+	marked := session.ConfirmReadOnlyListenerRefusal(listener, listener, nil)
+	cleanup := errors.New("disposal failed")
+	unverified := errors.New(listener.Error())
+	type rejection struct {
+		name    string
+		failure error
+	}
+	noRetry := []rejection{
+		{"raw listener-shaped error", listener},
+		{"identical observer error text", session.ConfirmReadOnlyListenerRefusal(unverified, listener, nil)},
+		{"wrapped untyped close failure", session.ConfirmReadOnlyListenerRefusal(fmt.Errorf("cleanup failed: %w", listener), listener, nil)},
+		{"joined close failure", session.ConfirmReadOnlyListenerRefusal(errors.Join(listener, cleanup), listener, nil)},
+		{"repeated underlying cause", session.ConfirmReadOnlyListenerRefusal(errors.Join(listener, listener), listener, nil)},
+		{"terminal cleanup error", session.ConfirmReadOnlyListenerRefusal(listener, listener, cleanup)},
+		{"marked refusal within compound failure", errors.Join(marked, cleanup)},
+		{"additional deadline error", errors.Join(marked, context.DeadlineExceeded)},
+		{"wrapped marked refusal", fmt.Errorf("observer failed: %w", marked)},
+	}
+	for _, message := range []string{
+		"ORA-12521: instance is not registered\ncleanup failed",
+		"ORA-12521: instance is not registered, ORA-01017: invalid credential",
+		"diagnostic mentions ORA-12521",
+		"ORA-125210: different numeric code",
+		"ORA-01017: invalid credential",
+	} {
+		cause := errors.New(message)
+		noRetry = append(noRetry, rejection{message, session.ConfirmReadOnlyListenerRefusal(cause, cause, nil)})
+	}
+	for _, cause := range []error{
 		&net.OpError{Op: "dial", Net: "tcp", Err: listener},
 		&cyclicListenerError{},
 		typedNil,
+	} {
+		noRetry = append(noRetry, rejection{fmt.Sprintf("%T", cause), session.ConfirmReadOnlyListenerRefusal(cause, cause, nil)})
 	}
-	for i, failure := range noRetry {
-		t.Run(fmt.Sprint(i), func(t *testing.T) {
+	for _, tc := range noRetry {
+		t.Run(tc.name, func(t *testing.T) {
+			failure := tc.failure
 			got, err := session.RecoverReadOnly(t.Context(), session.ReadOnlyRecovery[int]{
 				Selector: func(context.Context) (*session.ReadOnlyCandidate[int], error) {
 					return nil, failure
@@ -216,6 +239,28 @@ func TestRecoverReadOnlyStopsOnIdentityOrDisposalFailure(t *testing.T) {
 	}
 }
 
+func TestRecoverReadOnlyDiscardsCandidateAfterVerifyPanic(t *testing.T) {
+	panicValue := errors.New("verifier panicked")
+	var discarded int
+	defer func() {
+		if got := recover(); got != panicValue || discarded != 1 {
+			t.Fatalf("panic=%v discarded=%d", got, discarded)
+		}
+	}()
+	_, _ = session.RecoverReadOnly(t.Context(), session.ReadOnlyRecovery[int]{
+		Service: func(context.Context) (*session.ReadOnlyCandidate[int], error) {
+			return &session.ReadOnlyCandidate[int]{Discard: func() error {
+				discarded++
+				return nil
+			}}, nil
+		},
+		Verify: func(context.Context, int) (session.ReadOnlyIdentity, error) {
+			panic(panicValue)
+		},
+		MaxAttempts: 2,
+	})
+}
+
 func TestRecoverReadOnlyCancellation(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		ctx, cancel := context.WithCancel(t.Context())
@@ -230,7 +275,7 @@ func TestRecoverReadOnlyCancellation(t *testing.T) {
 		got, err := session.RecoverReadOnly(ctx, session.ReadOnlyRecovery[int]{
 			Selector: func(context.Context) (*session.ReadOnlyCandidate[int], error) {
 				calls++
-				return nil, refusal
+				return nil, session.ConfirmReadOnlyListenerRefusal(errors.Join(refusal), refusal, nil)
 			},
 			Service: func(context.Context) (*session.ReadOnlyCandidate[int], error) {
 				t.Fatal("cancellation during backoff triggered a new dial")

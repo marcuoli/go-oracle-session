@@ -118,6 +118,13 @@ Callers may opt into bounded connection admission with `session.RecoverReadOnly`
 before starting read-only work. Supply the original service, any approved alternate
 routes and verification on the acquired physical connection. A rejected candidate
 is retired before another attempt. SQL executed after admission is never replayed.
+Listener errors require an observed pre-authentication refusal and confirmed
+physical disposal. Custom dial callbacks can pass that evidence to
+`session.ConfirmReadOnlyListenerRefusal`. For the retained go-ora connector,
+`compat.OpenReadOnlySession` owns the transport and can certify a first refusal on
+a single default-V2 Windows cleartext TCP socket. TCPS, Unix and other driver
+modes use ordinary admission. Verified-peer recovery remains available whenever
+the caller can verify the expected identity and retire the rejected lease.
 
 The original Session.Open/Query options and exact result behavior remain stable.
 Native driver/version/platform qualification remains the consuming application's work.
