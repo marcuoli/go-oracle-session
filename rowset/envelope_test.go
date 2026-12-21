@@ -170,6 +170,8 @@ func TestQueryEnvelopeJSONFailuresNeverReturnPrefix(t *testing.T) {
 		{"metadata", testsql.Step{Columns: []string{"ID", "WRONG"}}, rowset.Limits{}, rowset.EnvelopeOptions{}, rowset.ErrInvalidEvidence},
 		{"source-row-cap", testsql.Step{Columns: []string{"ID", "VALUE"}, Values: [][]driver.Value{{int64(1), "first"}, {int64(2), "second"}}}, rowset.Limits{MaxRows: 10}, rowset.EnvelopeOptions{MaxRows: 1}, rowset.ErrCapacity},
 		{"cannot-loosen-cap", testsql.Step{Columns: []string{"ID", "VALUE"}, Values: [][]driver.Value{{int64(1), "first"}, {int64(2), "second"}}}, rowset.Limits{MaxRows: 1}, rowset.EnvelopeOptions{MaxRows: 2}, rowset.ErrCapacity},
+		{"finite-cap-on-uncapped-rows", testsql.Step{Columns: []string{"ID", "VALUE"}, Values: [][]driver.Value{{int64(1), "first"}, {int64(2), "second"}}}, rowset.Limits{MaxRows: rowset.UnlimitedRows}, rowset.EnvelopeOptions{MaxRows: 1}, rowset.ErrCapacity},
+		{"uncapped-option-keeps-source-cap", testsql.Step{Columns: []string{"ID", "VALUE"}, Values: [][]driver.Value{{int64(1), "first"}, {int64(2), "second"}}}, rowset.Limits{MaxRows: 1}, rowset.EnvelopeOptions{MaxRows: rowset.UnlimitedRows}, rowset.ErrCapacity},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			db, state := testsql.New(t, tc.step)
@@ -371,10 +373,10 @@ func TestQueryEnvelopeJSONFreezesMetadataBeforeOpening(t *testing.T) {
 
 func TestQueryEnvelopeJSONReleasesOwnedStreamForContinuation(t *testing.T) {
 	connector, state := testsql.NewConnector(
-		testsql.Step{Columns: []string{"VALUE"}, Values: [][]driver.Value{{"stream"}}},
+		testsql.Step{Columns: []string{"VALUE"}, Values: [][]driver.Value{{"stream"}, {"past the session default"}}},
 		testsql.Step{Columns: []string{"VALUE"}, Values: [][]driver.Value{{"continuation"}}},
 	)
-	owned, err := session.Open(t.Context(), connector, session.Options{ConnectTimeout: time.Second, QueryTimeout: time.Second, CleanupTimeout: time.Second, MaxRows: 8, MaxBytes: 64 << 10, Dispose: func() error { return nil }})
+	owned, err := session.Open(t.Context(), connector, session.Options{ConnectTimeout: time.Second, QueryTimeout: time.Second, CleanupTimeout: time.Second, MaxRows: 1, MaxBytes: 64 << 10, Dispose: func() error { return nil }})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -393,11 +395,12 @@ func TestQueryEnvelopeJSONReleasesOwnedStreamForContinuation(t *testing.T) {
 	var stream *session.Stream
 	open := func(ctx context.Context) (rowset.Cursor, error) {
 		var err error
-		stream, err = owned.Stream(ctx, statement, session.StreamOptions{})
+		stream, err = owned.Stream(ctx, statement, session.StreamOptions{MaxRows: rowset.UnlimitedRows})
 		return stream, err
 	}
-	data, err := rowset.QueryEnvelopeJSON(t.Context(), open, schema[1:], rowset.Limits{}, rowset.EnvelopeOptions{})
-	if err != nil || !stream.Complete() || state.Closed() != 1 || !strings.Contains(string(data), `"rows":[["stream"]]`) {
+	limits := rowset.Limits{MaxRows: rowset.UnlimitedRows}
+	data, err := rowset.QueryEnvelopeJSON(t.Context(), open, schema[1:], limits, rowset.EnvelopeOptions{MaxRows: rowset.UnlimitedRows})
+	if err != nil || !stream.Complete() || state.Closed() != 1 || !strings.Contains(string(data), `"rows":[["stream"],["past the session default"]]`) {
 		t.Fatalf("owned completion failed: %s %v", data, err)
 	}
 	next, err := owned.Query(t.Context(), statement)

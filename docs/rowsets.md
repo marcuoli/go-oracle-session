@@ -57,10 +57,18 @@ rejects unsupported/lossy values, including floats, instead of guessing dates,
 LOB consumption or numeric precision. Choose a reviewed domain projection when
 more types require explicit semantics.
 
-Zero limits select 10000 rows and 8 MiB; the allowed maxima are 1000000 rows and
-64 MiB. Negative/excessive values fail. Bounds count standard-JSON encoded bytes;
-they are result retention bounds, not a new driver/transport memory guarantee.
-The source stream's own row limit may be stricter and remains authoritative.
+Zero limits select 10,000 rows and 8 MiB. The maxima for finite limits are
+1,000,000 rows and 64 MiB. Set `Limits.MaxRows` to `rowset.UnlimitedRows` to
+disable the row count limit. The byte budget still counts standard JSON encoded
+bytes, including envelope metadata. Fixed schema and complete EOF checks still
+apply. An envelope can apply an additional finite row limit.
+
+The source stream's row limit remains authoritative. Pass `rowset.UnlimitedRows`
+in `session.StreamOptions.MaxRows` when the source stream should also read
+through EOF without a row cap. If you track a remaining row budget across
+queries, subtract completed rows only from finite budgets so the sentinel
+passes through intact. The encoded byte limit measures retained output and
+does not guarantee a driver or transport memory bound.
 
 No successful prefix is returned on query/schema/scan/terminal/Close/context/
 conversion/capacity failures. Errors retain exposed causes for errors.Is/As while

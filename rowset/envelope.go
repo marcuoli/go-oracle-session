@@ -39,8 +39,8 @@ type EnvelopeOptions struct {
 	// Validate runs only after Read has finalized the complete cursor. It may
 	// reject the Table, but must not mutate it or retain it for later mutation.
 	Validate func(Table) error
-	// MaxRows only narrows resolved Limits.MaxRows. Zero adds no extra cap;
-	// negative values and values greater than the package maximum are invalid.
+	// MaxRows can narrow resolved Limits.MaxRows. Zero and UnlimitedRows add
+	// no extra cap. Negative and excessive finite values are invalid.
 	MaxRows int
 }
 
@@ -76,7 +76,7 @@ func QueryEnvelopeJSON(ctx context.Context, open CursorOpener, schema []Column, 
 	if err != nil {
 		return nil, &EnvelopeError{Stage: "limits", cause: err}
 	}
-	if options.MaxRows < 0 || options.MaxRows > MaxRows {
+	if !validMaxRows(options.MaxRows) {
 		return nil, &EnvelopeError{Stage: "limits", cause: ErrInvalidRequest}
 	}
 	if options.MaxRows > 0 && options.MaxRows < resolved.MaxRows {

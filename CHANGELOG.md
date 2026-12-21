@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Add an explicit row count opt-out for bounded rowsets and JSON envelopes (#116).
+
 - Add opt-in bounded recovery for read-only connection admission on explicitly approved routes (#114).
 
 - Refresh Goldmark and Chroma across both module graphs, and test the independent Oracle harness against released SDK v0.28.2 (#112).

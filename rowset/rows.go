@@ -7,6 +7,7 @@ import (
 	"database/sql"
 	"encoding/json"
 	"errors"
+	"math"
 	"reflect"
 	"strconv"
 	"strings"
@@ -62,7 +63,8 @@ type Table struct {
 }
 
 // Limits bounds retained JSON data, never the caller-owned native stream.
-// Zero fields select the positive defaults; negative/excessive values are invalid.
+// Zero fields select the default row and byte limits. Set MaxRows to
+// UnlimitedRows to disable the row count limit and retain the byte limit.
 type Limits struct {
 	MaxRows  int
 	MaxBytes int
@@ -75,6 +77,10 @@ const (
 	MaxRows         = 1000000
 	MaxBytes        = 64 << 20
 )
+
+// UnlimitedRows opts out of a row count limit. It can also be passed directly
+// as MaxRows to the session package to avoid an independent source row cap.
+const UnlimitedRows = math.MaxInt
 
 var (
 	// ErrInvalidRequest rejects an absent native handle/schema or invalid limits.
@@ -98,9 +104,10 @@ func (e *Error) Error() string { return "native row " + e.Operation + " failed" 
 // Unwrap preserves the original reported causes for errors.Is/As.
 func (e *Error) Unwrap() error { return e.cause }
 
-// Resolve applies positive JSON limits; there is no unbounded materialization.
+// Resolve applies the default row and byte limits and preserves UnlimitedRows.
+// Negative limits and finite limits above the package maxima are invalid.
 func Resolve(limits Limits) (Limits, error) {
-	if limits.MaxRows < 0 || limits.MaxRows > MaxRows || limits.MaxBytes < 0 || limits.MaxBytes > MaxBytes {
+	if !validMaxRows(limits.MaxRows) || limits.MaxBytes < 0 || limits.MaxBytes > MaxBytes {
 		return Limits{}, ErrInvalidRequest
 	}
 	if limits.MaxRows == 0 {
@@ -110,6 +117,10 @@ func Resolve(limits Limits) (Limits, error) {
 		limits.MaxBytes = DefaultMaxBytes
 	}
 	return limits, nil
+}
+
+func validMaxRows(rows int) bool {
+	return rows == UnlimitedRows || rows >= 0 && rows <= MaxRows
 }
 
 // Query delegates to the provided native handle and returns its cursor unchanged.

@@ -48,6 +48,45 @@ func TestReadJSONPreservesNativeMeaningAndOrder(t *testing.T) {
 	}
 }
 
+func TestQueryJSONUnlimitedRows(t *testing.T) {
+	t.Parallel()
+
+	values := make([][]driver.Value, rowset.DefaultMaxRows+1)
+	for i := range values {
+		values[i] = []driver.Value{int64(i)}
+	}
+	step := testsql.Step{Columns: []string{"ID"}, Values: values}
+
+	t.Run("default limit", func(t *testing.T) {
+		db, state := testsql.New(t, step)
+		data, err := rowset.QueryJSON(t.Context(), db, "SELECT fixture", schema[:1], rowset.Limits{})
+		if data != nil || !errors.Is(err, rowset.ErrCapacity) || state.Closed() != 1 {
+			t.Fatalf("default limit or finalization changed: bytes=%d err=%v closed=%d", len(data), err, state.Closed())
+		}
+	})
+
+	t.Run("uncapped complete result", func(t *testing.T) {
+		want := rowset.Limits{MaxRows: rowset.UnlimitedRows, MaxBytes: rowset.DefaultMaxBytes}
+		limits, err := rowset.Resolve(rowset.Limits{MaxRows: rowset.UnlimitedRows})
+		if err != nil || limits != want {
+			t.Fatalf("Resolve returned %+v, %v; want %+v", limits, err, want)
+		}
+		// QueryJSON resolves the limits again before opening and reading.
+		db, state := testsql.New(t, step)
+		data, err := rowset.QueryJSON(t.Context(), db, "SELECT fixture", schema[:1], limits)
+		if err != nil || state.Closed() != 1 {
+			t.Fatalf("complete result failed: err=%v closed=%d", err, state.Closed())
+		}
+		var table struct{ Rows [][]int64 }
+		if err := json.Unmarshal(data, &table); err != nil {
+			t.Fatal(err)
+		}
+		if len(table.Rows) != len(values) || table.Rows[len(values)-1][0] != int64(len(values)-1) {
+			t.Fatalf("incomplete or misordered result: %d rows", len(table.Rows))
+		}
+	})
+}
+
 func TestReadJSONNeverReturnsPrefixOnFailure(t *testing.T) {
 	t.Parallel()
 	terminal := errors.New("private-terminal")
@@ -65,7 +104,8 @@ func TestReadJSONNeverReturnsPrefixOnFailure(t *testing.T) {
 		{"late-type", testsql.Step{Columns: []string{"ID", "VALUE"}, Values: [][]driver.Value{{int64(1), "first"}, {int64(2), true}}}, rowset.Limits{}, rowset.ErrInvalidEvidence, false},
 		{"row-budget", testsql.Step{Columns: []string{"ID", "VALUE"}, Values: [][]driver.Value{{int64(1), "first"}, {int64(2), "second"}}}, rowset.Limits{MaxRows: 1}, rowset.ErrCapacity, false},
 		{"byte-budget", testsql.Step{Columns: []string{"ID", "VALUE"}, Values: [][]driver.Value{{int64(1), strings.Repeat("\x00", 100)}}}, rowset.Limits{MaxBytes: 200}, rowset.ErrCapacity, false},
-		{"metadata", testsql.Step{Columns: []string{"ID", "WRONG"}, Values: [][]driver.Value{{int64(1), "first"}}}, rowset.Limits{}, rowset.ErrInvalidEvidence, false},
+		{"metadata", testsql.Step{Columns: []string{"ID", "WRONG"}, Values: [][]driver.Value{{int64(1), "first"}}}, rowset.Limits{MaxRows: rowset.UnlimitedRows}, rowset.ErrInvalidEvidence, false},
+		{"uncapped-byte-budget", testsql.Step{Columns: []string{"ID", "VALUE"}, Values: [][]driver.Value{{int64(1), strings.Repeat("\x00", 100)}}}, rowset.Limits{MaxRows: rowset.UnlimitedRows, MaxBytes: 200}, rowset.ErrCapacity, false},
 		{"cancellation", testsql.Step{Columns: []string{"ID", "VALUE"}, Values: [][]driver.Value{{int64(1), "first"}}}, rowset.Limits{}, context.Canceled, true},
 		{"invalid-utf8", testsql.Step{Columns: []string{"ID", "VALUE"}, Values: [][]driver.Value{{int64(1), []byte{255}}}}, rowset.Limits{}, rowset.ErrInvalidEvidence, false},
 	} {
