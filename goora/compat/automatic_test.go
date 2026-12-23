@@ -32,7 +32,7 @@ func TestAutomaticSelectsOnlyOnCleanInitialCryptoRejection(t *testing.T) {
 		{"legacy signal in wrong direction", Automatic, modern.ErrLegacyServer, false},
 		{"authentication failure", Automatic, legacyNetwork.NewOracleError(1017), false},
 		{"EOF", Automatic, io.EOF, false},
-		{"default still V2 only", V2, signal, false},
+		{"explicit V2 only", V2, signal, false},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			ctx := t.Context()

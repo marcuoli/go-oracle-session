@@ -354,9 +354,9 @@ The server returned these banners on the control sessions. Bundled V3 returned
 EOF before acquiring a lease, so its banner and runtime checks were unreachable.
 Official upstream V3 commit
 [`62f8a42`](https://github.com/sijms/go-ora/commit/62f8a42fe821414cec8fcacb1b877dfef836f798)
-passed two strict connections to each image in a separate run. The compatibility
-profile defaults to retained V2, which also failed the strict fixtures in the
-separate v0.17.0 test. Track strict SDK and wider version qualification in #25.
+passed two strict connections to each image in a separate run. The v0.17.0 SDK
+selected retained V2 by default, and that driver failed both strict fixtures in
+the separate test. Track strict SDK and wider version qualification in #25.
 
 ## Oracle9.2 scalar wire behavior
 
