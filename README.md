@@ -122,7 +122,9 @@ Listener errors require an observed pre-authentication refusal and confirmed
 physical disposal. Custom dial callbacks can pass that evidence to
 `session.ConfirmReadOnlyListenerRefusal`. For the retained go-ora connector,
 `compat.OpenReadOnlySession` owns the transport and can certify a first refusal on
-a single default-V2 Windows cleartext TCP socket. TCPS, Unix and other driver
+a single Windows cleartext TCP socket on the V2 attempt. The compatibility
+connector defaults to guarded Automatic selection and starts with V2. Set
+`compat.Options{Mode: compat.V2}` to use V2 only. TCPS, Unix and other driver
 modes use ordinary admission. Verified-peer recovery remains available whenever
 the caller can verify the expected identity and retire the rejected lease.
 

@@ -28,10 +28,12 @@ native handshake, runtime and installed-application evidence.
 - Short ACCEPT: official v3.0.1 and its unreleased upstream fix remain distinct
   from the SDK retained decoder and its executed boundary regressions.
   Do not patch caches, rewrite sockets/packets or create another driver copy.
-- Shared compatibility: NewConnector defaults to V2; explicit V3 selects only
-  modern. Negotiated is opt-in and can switch only on the clean pre-authentication
-  capability signal after cleanup. Authentication/transport/panic failures never
-  select another backend; no SQL is replayed.
+- NewConnector defaults to Automatic, starting with V2. The existing typed
+  pre-authentication adapter rejection can select V3 once after successful
+  cleanup. Use explicit V2 or V3 for a single backend. Explicit Negotiated
+  starts with V3 and can select V2 on its clean legacy-capability signal.
+  Authentication, transport and panic failures remain terminal. SQL is never
+  replayed.
 - Migration or old executable: verify the official SDK module with GOWORK=off,
   no local replacement, then rebuild/install and inspect exact artifact identity.
   Existing caller-owned official connectors do not change merely from an SDK bump.

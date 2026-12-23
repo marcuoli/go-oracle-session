@@ -17,8 +17,9 @@ numeric versions and patch levels, and keep unexecuted combinations unqualified.
 
 The opt-in import goora/compat packages both retained implementations in the SDK
 module with preserved MIT notices and complete per-file provenance hashes.
-Default V2, explicit V3 and clean pre-authentication-only Negotiated selection
-remain distinct. Driver/OUT/exact-number/CLOB and cancellation ownership details,
+Default Automatic starts V2. Explicit V2 and V3 select a single backend, and
+explicit Negotiated starts V3. Selection uses the existing clean pre-authentication
+signals and successful cleanup. Driver/OUT/exact-number/CLOB and cancellation ownership details,
 current native observations and the complete remaining release-family matrix
 are in the [shared contract](https://github.com/marcuoli/go-oracle-session/blob/main/docs/shared-driver-compatibility.md).
 

@@ -89,9 +89,10 @@ and additional copied drivers remain prohibited.
 
 ### Required release matrix
 
-Before publishing each SDK module release, run the native default V2 path
-against all nine targets below. Use the final candidate and record its exact
-commit with the database's observed numeric version.
+Before publishing each SDK module release, run the native default policy
+against all nine targets below. Each ordinary profile must admit on V2. Use
+the final candidate and record its exact commit with the database's observed
+numeric version.
 
 | Required target | Version check |
 | --- | --- |

@@ -2,6 +2,7 @@ package compat
 
 import (
 	"context"
+	"crypto/tls"
 	"database/sql"
 	"database/sql/driver"
 	"errors"
@@ -11,6 +12,7 @@ import (
 	"slices"
 	"testing"
 
+	legacyNegotiation "github.com/marcuoli/go-oracle-session/internal/compatdriver/v2/advanced_nego"
 	modern "github.com/marcuoli/go-oracle-session/internal/compatdriver/v3"
 	modernNetwork "github.com/marcuoli/go-oracle-session/internal/compatdriver/v3/network"
 )
@@ -31,7 +33,7 @@ func TestSelectionNeverRetriesFailures(t *testing.T) {
 		cause          error
 		wantV2, wantV3 int
 	}{
-		{"default", V2, nil, 1, 0}, {"modern", V3, nil, 0, 1},
+		{"explicit V2", V2, nil, 1, 0}, {"modern", V3, nil, 0, 1},
 		{"negotiated modern", Negotiated, nil, 0, 1},
 		{"legacy signal", Negotiated, modern.ErrLegacyServer, 1, 1},
 		{"wrapped signal", Negotiated, fmt.Errorf("capability: %w", modern.ErrLegacyServer), 1, 1},
@@ -126,6 +128,51 @@ func TestCompatibilityFactoryAndRegistration(t *testing.T) {
 	}
 	if _, err := NewConnector("", Options{Mode: Mode(255)}); !errors.Is(err, ErrInvalidOptions) {
 		t.Fatalf("invalid policy=%v", err)
+	}
+}
+
+func TestOmittedModeUsesAutomaticPolicy(t *testing.T) {
+	const dsn = "oracle://fixture:unused@127.0.0.1:1/fixture"
+	pool, err := sql.Open(DriverName, dsn)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer pool.Close()
+
+	direct, err := NewConnector(dsn, Options{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	withTLS, err := NewConnectorWithTLSConfig(dsn, Options{}, &tls.Config{MinVersion: tls.VersionTLS12})
+	if err != nil {
+		t.Fatal(err)
+	}
+	registered, err := pool.Driver().(driver.DriverContext).OpenConnector(dsn)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, c := range []*Connector{direct, withTLS, registered.(*Connector)} {
+		if c.Mode() != Automatic || c.legacy == nil || c.modern == nil {
+			t.Fatalf("omitted mode did not prepare both backends for Automatic: %v", c.Mode())
+		}
+	}
+
+	var attempted []Mode
+	direct.legacy = testBackend{func(context.Context) (driver.Conn, error) {
+		attempted = append(attempted, V2)
+		return nil, legacyNegotiation.ErrClientCryptoVersion
+	}}
+	direct.modern = testBackend{func(context.Context) (driver.Conn, error) {
+		attempted = append(attempted, V3)
+		return &fixtureConnection{mode: V3}, nil
+	}}
+	conn, err := direct.Connect(t.Context())
+	if err != nil || conn == nil {
+		t.Fatalf("omitted mode failed to select V3 on the existing pre-authentication signal: %v", err)
+	}
+	defer conn.Close()
+	if got, ok := ConnectionMode(conn); !ok || got != V3 || !slices.Equal(attempted, []Mode{V2, V3}) {
+		t.Fatalf("mode = %v, attempts = %v", got, attempted)
 	}
 }
 

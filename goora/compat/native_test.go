@@ -166,14 +166,15 @@ func runNativeCompatibility(t *testing.T, cfg nativeCompatibilityConfig) {
 		}
 		t.Fatalf("%s failed: type=%T ORA=%d causes=%+v", phase, err, code, messages)
 	}
-	wantMode, wantDials := cfg.Mode, int32(4)
-	if cfg.Mode == compat.Automatic {
+	mode := connector.Mode()
+	wantMode, wantDials := mode, int32(4)
+	if mode == compat.Automatic {
 		wantMode = compat.V2
 		if cfg.StrictNetworkEncryption {
 			wantMode, wantDials = compat.V3, 8
 		}
 	}
-	if cfg.StrictNetworkEncryption && cfg.Mode == compat.Negotiated {
+	if cfg.StrictNetworkEncryption && mode == compat.Negotiated {
 		wantMode = compat.V3
 	}
 	var observations []identity
@@ -184,7 +185,7 @@ func runNativeCompatibility(t *testing.T, cfg nativeCompatibilityConfig) {
 	proof := map[string]any{
 		"checkedUTC": time.Now().UTC(), "sourceRevision": cfg.SourceRevision,
 		"go": runtime.Version(), "os": runtime.GOOS, "arch": runtime.GOARCH,
-		"mode": cfg.Mode.String(), "patchInventory": "Not queried",
+		"mode": mode.String(), "patchInventory": "Not queried",
 		"scope": "Four concurrent physical admissions, identity, repeated prepared OUT, exact scalar/NULL/Unicode and temporary CLOB only",
 	}
 	writeProof := func() {

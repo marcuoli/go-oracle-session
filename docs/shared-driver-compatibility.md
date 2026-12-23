@@ -22,13 +22,17 @@ receives its original context.
 
 | Mode | Behavior |
 | --- | --- |
-| V2, the zero/default | Select the legacy-compatible retained implementation directly. |
+| Default or Automatic | Start V2. Select V3 only when Oracle returns ORA-12269 in the initial native encryption negotiation and cleanup succeeds. |
+| V2 | Select the legacy-compatible retained implementation directly. |
 | V3 | Select the modern retained implementation directly. |
 | Negotiated | Start V3. Select V2 only when the handshake confirms legacy authentication is required and cleanup succeeds. |
-| Automatic | Start V2. Select V3 only when Oracle returns ORA-12269 in the initial native encryption negotiation and cleanup succeeds. |
 
-Automatic and Negotiated are opt-in. Use the mode whose starting backend fits
-the deployment. The compatibility decision uses a specific protocol signal
+Omitting Mode uses Automatic. Supply `Options{Mode: V2}` to force the prior V2-only
+behavior. Numeric `Mode: 0` now follows the default, while `Mode: 4` selects V2
+only. The other explicit mode values are unchanged. Negotiated remains an explicit
+V3-first policy.
+
+The compatibility decision uses a specific protocol signal
 before authentication and permits at most one alternate attempt on the same
 context and configured connection profile. Connections using external Oracle
 authentication, wallets or client TLS certificates stay on the initial driver.
@@ -66,7 +70,7 @@ driver.Conn. A database/sql leased connection exposes CompatibilityMode through
 Raw without exposing a private native cursor.
 
 On Windows, OpenReadOnlySession can attach proof of a first Oracle Net listener
-refusal for default V2 or opt-in Automatic. The proof requires a single V2
+refusal for default Automatic or explicit V2. The proof requires a single V2
 backend invocation, a single cleartext TCP socket, the matching original native
 refusal, and successful physical disposal. A second backend invocation or
 physical dial leaves the original admission error without route recovery proof.
@@ -117,7 +121,7 @@ reject admission without dialing. An optional After callback receives the
 attempt and original backend error before fallback or return. A callback
 failure stops selection, closes any connection, and preserves cleanup errors.
 Do not persist the original error without caller-owned redaction. The observer
-does not change the V2 default, context, or permitted reasons for fallback.
+keeps the configured policy, context, and permitted reasons for fallback.
 
 ## SQL-free native probe
 
@@ -245,7 +249,7 @@ The opt-in ADB matrix selects two wallet-based URLs and one wallet-backed TNS
 alias by their exact names in a caller-owned inventory. Pass the selection
 and paths through private stdin JSON. The test reads the existing inventory
 and Oracle Net files, runs both bundled drivers for each route, and continues
-through failures. Ordinary SDK connections still default to V2.
+through failures.
 
 ~~~json
 {
@@ -288,9 +292,10 @@ network regression instead of the scalar, OUT and CLOB checks. Use `V3`
 A password-authenticated V3 attempt uses upgraded AES or SHA-2 when the
 Oracle Net peer selects a compatible service. The existing service offers
 are preserved. Unusable upgraded selections are terminal on that attempt.
-Select `Automatic` (`Mode: 3`) to test V2's strict rejection followed by one
-retained V3 admission per lease. Omit both fields for the usual V2
-compatibility profile. Run each configured fixture with uncached results:
+Omit Mode or select `Automatic` (`Mode: 3`) to test V2's strict rejection followed
+by one retained V3 admission per lease. For the ordinary compatibility profile,
+omit `StrictNetworkEncryption`. An explicit `Mode: 4` forces V2. Run each
+configured fixture with uncached results.
 
 ~~~sh
 ORACLE_COMPAT_NATIVE_STDIN=1 go test -count=1 -run '^TestNativeCompatibility$' -v ./goora/compat < "$private_fixture_json"

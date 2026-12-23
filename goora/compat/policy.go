@@ -18,22 +18,33 @@ import (
 type Mode uint8
 
 const (
-	// V2 selects the retained legacy-compatible backend without trying v3.
-	// It is the zero/default policy, not automatic server-version detection.
-	V2 Mode = iota
-	// V3 selects the retained modern backend without trying v2.
-	V3
-	// Negotiated starts v3 and selects v2 only on its clean, pre-authentication
+	// Default uses Automatic when a caller leaves the mode unset.
+	Default Mode = 0
+	// V3 selects the retained modern backend without trying V2.
+	V3 Mode = 1
+	// Negotiated starts V3 and selects V2 only on its clean, pre-authentication
 	// legacy-capability signal. Native qualification is configuration specific.
-	Negotiated
+	Negotiated Mode = 2
 	// Automatic starts V2 and selects V3 only when Oracle rejects the
 	// client's crypto adapter before authentication and cleanup succeeds.
-	Automatic
+	Automatic Mode = 3
+	// V2 selects the retained legacy-compatible backend without trying V3.
+	// A nonzero value distinguishes this explicit choice from an omitted mode.
+	V2 Mode = 4
 )
 
-// String returns the configured policy name.
+func (m Mode) effective() Mode {
+	if m == Default {
+		return Automatic
+	}
+	return m
+}
+
+// String returns the policy name.
 func (m Mode) String() string {
 	switch m {
+	case Default:
+		return "default"
 	case V2:
 		return "v2"
 	case V3:
@@ -56,6 +67,7 @@ type Dialer interface {
 // callbacks must support concurrent physical admissions. The callback receives
 // driver warning text synchronously; callers own redaction and collection.
 type Options struct {
+	// Mode defaults to Automatic. Use V2 to require the legacy backend only.
 	Mode                Mode
 	Dialer              Dialer
 	LoginWarningHandler func(string) bool

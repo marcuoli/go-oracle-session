@@ -13,7 +13,7 @@ import (
 	modernNetwork "github.com/marcuoli/go-oracle-session/internal/compatdriver/v3/network"
 )
 
-// DriverName registers the default V2 compatibility adapter with database/sql.
+// DriverName registers the default Automatic compatibility adapter with database/sql.
 // NewConnector supplies explicit per-connector options without global policy.
 const DriverName = "go-oracle-session"
 
@@ -28,8 +28,9 @@ type Connector struct {
 }
 
 // NewConnector prepares the selected compatibility policy without network I/O.
-// It removes FAST LOGIN for V2 and enforces full login for V3, preserving all
-// other URL values and identity. Configure caller options before concurrent use.
+// Omitting Mode uses Automatic. V2 removes FAST LOGIN and V3 enforces full
+// login. Other URL values and identity are preserved. Configure caller options
+// before concurrent use.
 func NewConnector(dsn string, options Options) (*Connector, error) {
 	return newConnector(dsn, options, nil)
 }
@@ -46,7 +47,10 @@ func NewConnectorWithTLSConfig(dsn string, options Options, config *tls.Config) 
 }
 
 func newConnector(dsn string, options Options, tlsConfig *tls.Config) (*Connector, error) {
-	if options.Mode > Automatic {
+	options.Mode = options.Mode.effective()
+	switch options.Mode {
+	case V2, V3, Negotiated, Automatic:
+	default:
 		return nil, ErrInvalidOptions
 	}
 	c := &Connector{mode: options.Mode, owner: &compatibilityDriver{options: options, tlsConfig: tlsConfig}}
@@ -67,7 +71,7 @@ func newConnector(dsn string, options Options, tlsConfig *tls.Config) (*Connecto
 	return c, nil
 }
 
-// Mode reports configured policy. ConnectionMode reports the backend used
+// Mode reports the effective policy. ConnectionMode reports the backend used
 // by a physical connection, which can differ in a selecting policy.
 func (c *Connector) Mode() Mode { return c.mode }
 

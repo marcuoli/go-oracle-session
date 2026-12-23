@@ -138,6 +138,10 @@ func TestNativeReleaseMatrixEntry(t *testing.T) {
 	defer cancel()
 	connector, err := compat.NewConnector(cfg.DSN, compat.Options{})
 	check("connector configuration", err)
+	proof["policy"] = connector.Mode().String()
+	if connector.Mode() != compat.Automatic {
+		t.Fatal("expected Automatic as the default compatibility policy")
+	}
 	pool := sql.OpenDB(connector)
 	defer pool.Close()
 	pool.SetMaxOpenConns(1)
@@ -171,7 +175,7 @@ func TestNativeReleaseMatrixEntry(t *testing.T) {
 	check("default driver selection", lease.Raw(func(raw any) error {
 		selected, ok := raw.(interface{ CompatibilityMode() compat.Mode })
 		if !ok || selected.CompatibilityMode() != compat.V2 {
-			return errors.New("expected V2 default")
+			return errors.New("expected default policy to admit the ordinary profile on V2")
 		}
 		physical = raw.(driver.Conn)
 		proof["mode"] = selected.CompatibilityMode().String()

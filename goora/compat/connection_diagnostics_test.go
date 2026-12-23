@@ -48,7 +48,7 @@ func TestConnectWithDiagnosticsKeepsSelectionAndErrors(t *testing.T) {
 		cause error
 		v2    bool
 	}{
-		{"default V2", V2, nil, true},
+		{"explicit V2", V2, nil, true},
 		{"clean legacy capability", Negotiated, modern.ErrLegacyServer, true},
 		{"cleanup failure", Negotiated, errors.Join(modern.ErrLegacyServer, closeFailure), false},
 		{"authentication failure", Negotiated, auth, false},

@@ -125,6 +125,8 @@ func TestOpenReadOnlySessionFirstRefusal(t *testing.T) {
 	}{
 		{"v2 clean", V2, "(DESCRIPTION=(ERR=12521)(ERROR_STACK=(ERROR=(CODE=12521))))", true},
 		{"v2 mixed", V2, "(DESCRIPTION=(ERR=12521)(ERROR_STACK=(ERROR=(CODE=1017))))", false},
+		{"omitted clean", Mode(0), "(DESCRIPTION=(ERR=12521)(ERROR_STACK=(ERROR=(CODE=12521))))", true},
+		{"omitted mixed", Mode(0), "(DESCRIPTION=(ERR=12521)(ERROR_STACK=(ERROR=(CODE=1017))))", false},
 		{"automatic clean", Automatic, "(DESCRIPTION=(ERR=12521)(ERROR_STACK=(ERROR=(CODE=12521))))", true},
 		{"automatic mixed", Automatic, "(DESCRIPTION=(ERR=12521)(ERROR_STACK=(ERROR=(CODE=1017))))", false},
 	} {
