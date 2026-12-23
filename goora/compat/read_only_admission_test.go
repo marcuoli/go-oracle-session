@@ -161,6 +161,11 @@ func TestOpenReadOnlySessionFirstRefusal(t *testing.T) {
 					return
 				}
 				_, err = conn.Write(testRefusalPacket(tc.body))
+				if err == nil {
+					// Drain any trailing CONNECT data until the client closes.
+					// Closing with unread data can reset the refusal on Windows.
+					_, err = io.Copy(io.Discard, conn)
+				}
 				serverResult <- err
 			}()
 			dsn := "oracle://reader:unused@" + listener.Addr().String() + "/service?INSTANCE+NAME=member2"
@@ -196,7 +201,7 @@ func TestOpenReadOnlySessionFirstRefusal(t *testing.T) {
 				}
 				_ = candidate.Discard()
 			} else if code, ok := OracleCode(err); !ok || code != 12521 || candidate != nil || originalCalls != 0 {
-				t.Fatalf("unqualified refusal changed: candidate=%v error=%v dials=%d", candidate, err, originalCalls)
+				t.Fatalf("unqualified refusal changed: candidate=%v error=%v cause=%v dials=%d", candidate, err, errors.Unwrap(err), originalCalls)
 			}
 		})
 	}
