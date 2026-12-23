@@ -150,7 +150,12 @@ func TestDirectTCPSHandshake(t *testing.T) {
 				if err == nil || len(attempts) != 1 || dial.calls != 1 {
 					t.Fatalf("admission err=%v attempts=%d dials=%d", err, len(attempts), dial.calls)
 				}
-				peerErr := <-peer
+				var peerErr error
+				select {
+				case peerErr = <-peer:
+				case <-ctx.Done():
+					t.Fatal("timed out waiting for test listener")
+				}
 				switch tc.name {
 				case "untrusted":
 					var unknown x509.UnknownAuthorityError
@@ -191,6 +196,11 @@ func sendTestTCPRedirect(c net.Conn) error {
 	packet[4] = 5
 	binary.BigEndian.PutUint16(packet[8:], uint16(len(address)))
 	copy(packet[10:], address)
-	_, err := c.Write(packet)
+	if _, err := c.Write(packet); err != nil {
+		return err
+	}
+	// Drain the client's close notification under the existing deadline.
+	// Closing with unread data can reset the socket before Windows delivers REDIRECT.
+	_, err := io.Copy(io.Discard, c)
 	return err
 }
