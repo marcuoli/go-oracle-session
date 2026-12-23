@@ -136,7 +136,7 @@ func TestConnectObservedClosesEstablishedConnectionOnRecordFailure(t *testing.T)
 	writeFailure := errors.New("completion record failed")
 	closeFailure := errors.New("connection cleanup failed")
 	physical := &failingObservationClose{cause: closeFailure}
-	c := &Connector{legacy: testBackend{func(context.Context) (driver.Conn, error) { return physical, nil }}}
+	c := &Connector{mode: V2, legacy: testBackend{func(context.Context) (driver.Conn, error) { return physical, nil }}}
 	conn, err := c.ConnectObserved(t.Context(), ConnectionObserver{
 		After: func(attempt ConnectionAttempt, cause error) error {
 			if !attempt.Connected || cause != nil || physical.closed != 0 {
@@ -152,7 +152,7 @@ func TestConnectObservedClosesEstablishedConnectionOnRecordFailure(t *testing.T)
 
 func TestConnectObservedDoesNotAllowDatabaseSQLToRetryObserverFailure(t *testing.T) {
 	calls := 0
-	c := &Connector{legacy: testBackend{func(context.Context) (driver.Conn, error) {
+	c := &Connector{mode: V2, legacy: testBackend{func(context.Context) (driver.Conn, error) {
 		calls++
 		return nil, driver.ErrBadConn
 	}}}
@@ -194,7 +194,7 @@ func TestConnectObservedCancellationDuringCompletionClosesConnection(t *testing.
 	defer cancel()
 	closeFailure := errors.New("connection cleanup failed")
 	physical := &failingObservationClose{cause: closeFailure}
-	c := &Connector{legacy: testBackend{func(context.Context) (driver.Conn, error) { return physical, nil }}}
+	c := &Connector{mode: V2, legacy: testBackend{func(context.Context) (driver.Conn, error) { return physical, nil }}}
 	result, err := c.ConnectObserved(ctx, ConnectionObserver{
 		After: func(ConnectionAttempt, error) error {
 			cancel()
@@ -208,7 +208,7 @@ func TestConnectObservedCancellationDuringCompletionClosesConnection(t *testing.
 
 func TestConnectObservedPanicClosesUnreturnedConnection(t *testing.T) {
 	physical := &fixtureConnection{}
-	c := &Connector{legacy: testBackend{func(context.Context) (driver.Conn, error) { return physical, nil }}}
+	c := &Connector{mode: V2, legacy: testBackend{func(context.Context) (driver.Conn, error) { return physical, nil }}}
 	defer func() {
 		value := recover()
 		if value != "observer failure" || physical.closed != 1 {
