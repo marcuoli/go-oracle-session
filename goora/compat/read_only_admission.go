@@ -22,10 +22,10 @@ import (
 
 // OpenReadOnlySession performs one session.Open using a transport group it
 // owns. Leave connectorOptions.Dialer and options.Dispose unset. On Windows,
-// default V2 can attest a first Oracle Net refusal on a single cleartext TCP
-// socket if its first physical close succeeded. Other modes, opaque routes and
-// Unix keep ordinary admission and their original unobservable errors. No
-// configuration, driver selection, or retry is changed by this function.
+// V2 and Automatic can attest a first Oracle Net refusal from one V2 backend
+// invocation on one cleartext TCP socket whose first physical close succeeded.
+// Multi-backend attempts, opaque routes and other platforms keep ordinary
+// admission and their original errors. Driver selection and retries are unchanged.
 func OpenReadOnlySession(ctx context.Context, dsn string, connectorOptions Options, options session.Options) (*session.Session, error) {
 	if connectorOptions.Dialer != nil || options.Dispose != nil {
 		return nil, errors.New("read-only session admission requires its own transport")
@@ -33,7 +33,7 @@ func OpenReadOnlySession(ctx context.Context, dsn string, connectorOptions Optio
 	var owner *transport.Dialer
 	var evidence *readOnlySocketEvidence
 	var err error
-	if runtime.GOOS == "windows" && connectorOptions.Mode == V2 && clearReadOnlyRoute(dsn) {
+	if runtime.GOOS == "windows" && (connectorOptions.Mode == V2 || connectorOptions.Mode == Automatic) && clearReadOnlyRoute(dsn) {
 		evidence = &readOnlySocketEvidence{dialer: net.Dialer{Timeout: options.ConnectTimeout}}
 		owner, err = transport.WithDialer(options.ConnectTimeout, evidence.dial)
 	} else {
@@ -110,10 +110,19 @@ type readOnlyObservedConnector struct {
 }
 
 func (c *readOnlyObservedConnector) Connect(ctx context.Context) (driver.Conn, error) {
-	conn, err := c.Connector.Connect(ctx)
+	// One Connect call can invoke two backends, even if only one dials a socket.
+	var attempts int
+	var backend Mode
+	conn, err := c.Connector.ConnectObserved(ctx, ConnectionObserver{
+		Before: func(mode Mode) error {
+			attempts++
+			backend = mode
+			return nil
+		},
+	})
 	c.mu.Lock()
 	c.calls++
-	if conn == nil {
+	if conn == nil && attempts == 1 && backend == V2 {
 		c.refusal = err
 	}
 	c.mu.Unlock()

@@ -2,6 +2,7 @@ package compat
 
 import (
 	"context"
+	"database/sql/driver"
 	"encoding/binary"
 	"errors"
 	"fmt"
@@ -12,6 +13,7 @@ import (
 	"testing"
 	"time"
 
+	legacyNegotiation "github.com/marcuoli/go-oracle-session/internal/compatdriver/v2/advanced_nego"
 	legacyNetwork "github.com/marcuoli/go-oracle-session/internal/compatdriver/v2/network"
 	"github.com/marcuoli/go-oracle-session/session"
 )
@@ -117,11 +119,14 @@ func TestClearReadOnlyRoute(t *testing.T) {
 func TestOpenReadOnlySessionFirstRefusal(t *testing.T) {
 	for _, tc := range []struct {
 		name     string
+		mode     Mode
 		body     string
 		eligible bool
 	}{
-		{"clean", "(DESCRIPTION=(ERR=12521)(ERROR_STACK=(ERROR=(CODE=12521))))", true},
-		{"mixed", "(DESCRIPTION=(ERR=12521)(ERROR_STACK=(ERROR=(CODE=1017))))", false},
+		{"v2 clean", V2, "(DESCRIPTION=(ERR=12521)(ERROR_STACK=(ERROR=(CODE=12521))))", true},
+		{"v2 mixed", V2, "(DESCRIPTION=(ERR=12521)(ERROR_STACK=(ERROR=(CODE=1017))))", false},
+		{"automatic clean", Automatic, "(DESCRIPTION=(ERR=12521)(ERROR_STACK=(ERROR=(CODE=12521))))", true},
+		{"automatic mixed", Automatic, "(DESCRIPTION=(ERR=12521)(ERROR_STACK=(ERROR=(CODE=1017))))", false},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			listener, err := net.Listen("tcp", "127.0.0.1:0")
@@ -162,7 +167,7 @@ func TestOpenReadOnlySessionFirstRefusal(t *testing.T) {
 			var originalCalls int
 			candidate, err := session.RecoverReadOnly(t.Context(), session.ReadOnlyRecovery[int]{
 				Selector: func(ctx context.Context) (*session.ReadOnlyCandidate[int], error) {
-					got, err := OpenReadOnlySession(ctx, dsn, Options{}, session.Options{
+					got, err := OpenReadOnlySession(ctx, dsn, Options{Mode: tc.mode}, session.Options{
 						ConnectTimeout: 5 * time.Second, QueryTimeout: time.Second, CleanupTimeout: time.Second,
 						MaxRows: 1, MaxBytes: 1,
 					})
@@ -194,5 +199,27 @@ func TestOpenReadOnlySessionFirstRefusal(t *testing.T) {
 				t.Fatalf("unqualified refusal changed: candidate=%v error=%v dials=%d", candidate, err, originalCalls)
 			}
 		})
+	}
+}
+
+func TestReadOnlyObservedConnectorRejectsAlternateRefusal(t *testing.T) {
+	refusal := legacyNetwork.NewOracleError(12521)
+	alternateCalls := 0
+	observed := &readOnlyObservedConnector{Connector: &Connector{
+		mode: Automatic,
+		legacy: testBackend{func(context.Context) (driver.Conn, error) {
+			return nil, legacyNegotiation.ErrClientCryptoVersion
+		}},
+		modern: testBackend{func(context.Context) (driver.Conn, error) {
+			alternateCalls++
+			return nil, refusal
+		}},
+	}}
+	conn, err := observed.Connect(t.Context())
+	if conn != nil || !errors.Is(err, refusal) || alternateCalls != 1 {
+		t.Fatalf("alternate calls=%d, connection=%v, error=%v", alternateCalls, conn, err)
+	}
+	if calls, witness := observed.result(); calls != 1 || witness != nil {
+		t.Fatalf("alternate refusal became eligible: calls=%d witness=%v", calls, witness)
 	}
 }

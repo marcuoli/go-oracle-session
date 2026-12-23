@@ -65,6 +65,13 @@ IsDriver identifies the shared factory; ConnectionMode identifies a raw
 driver.Conn. A database/sql leased connection exposes CompatibilityMode through
 Raw without exposing a private native cursor.
 
+On Windows, OpenReadOnlySession can attach proof of a first Oracle Net listener
+refusal for default V2 or opt-in Automatic. The proof requires a single V2
+backend invocation, a single cleartext TCP socket, the matching original native
+refusal, and successful physical disposal. A second backend invocation or
+physical dial leaves the original admission error without route recovery proof.
+The configured selection policy still controls backend selection.
+
 ## Custom TLS configuration
 
 NewConnectorWithTLSConfig accepts a caller-maintained TLS configuration for a

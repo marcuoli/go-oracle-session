@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Attest read-only listener refusals in Automatic mode when admission used exactly one V2 attempt and one cleartext TCP socket on Windows (#118).
+
 - Add an explicit row count opt-out for bounded rowsets and JSON envelopes (#116).
 
 - Add opt-in bounded recovery for read-only connection admission on explicitly approved routes (#114).
