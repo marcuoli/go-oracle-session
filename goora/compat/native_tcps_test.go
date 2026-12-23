@@ -40,12 +40,15 @@ func TestNativeDirectTCPS(t *testing.T) {
 		}
 	}
 	options := compat.Options{LoginWarningHandler: func(string) bool { return true }}
+	// The ordinary primary PDB profile expects V2 when no mode is requested.
+	expected := compat.V2
 	switch input.Backend {
 	case "default":
 	case "v2":
 		options.Mode = compat.V2
 	case "v3":
 		options.Mode = compat.V3
+		expected = compat.V3
 	default:
 		t.Fatal("unknown native TCPS test backend")
 	}
@@ -66,7 +69,7 @@ func TestNativeDirectTCPS(t *testing.T) {
 	lease, err := pool.Conn(ctx)
 	check("admission", err)
 	defer func() { check("lease close", lease.Close()) }()
-	var user, protocol, isDBA, version, role, open, pdb, id, container, unique string
+	var user, protocol, isDBA, version, status, role, open, pdb, id, container, unique string
 	check("session identity", lease.QueryRowContext(ctx,
 		"SELECT USER, SYS_CONTEXT('USERENV','NETWORK_PROTOCOL'), SYS_CONTEXT('USERENV','ISDBA'), "+
 			"SYS_CONTEXT('USERENV','CON_NAME'), SYS_CONTEXT('USERENV','CON_ID'), SYS_CONTEXT('USERENV','DB_UNIQUE_NAME') FROM DUAL").
@@ -76,10 +79,10 @@ func TestNativeDirectTCPS(t *testing.T) {
 		id != input.ContainerID || !strings.EqualFold(digest, input.IdentitySHA256) {
 		t.Fatal("unexpected protocol, privilege or database identity")
 	}
-	check("version", lease.QueryRowContext(ctx, "SELECT VERSION_FULL FROM V$INSTANCE").Scan(&version))
+	check("version", lease.QueryRowContext(ctx, "SELECT VERSION_FULL, STATUS FROM V$INSTANCE").Scan(&version, &status))
 	check("database state", lease.QueryRowContext(ctx, "SELECT DATABASE_ROLE, OPEN_MODE FROM V$DATABASE").Scan(&role, &open))
 	check("PDB state", lease.QueryRowContext(ctx, "SELECT OPEN_MODE FROM V$PDBS WHERE CON_ID = SYS_CONTEXT('USERENV','CON_ID')").Scan(&pdb))
-	if version != input.VersionFull || role != "PRIMARY" || open != "READ WRITE" || pdb != "READ WRITE" {
+	if version != input.VersionFull || status != "OPEN" || role != "PRIMARY" || open != "READ WRITE" || pdb != "READ WRITE" {
 		t.Fatal("unexpected version, database role or open state")
 	}
 	var selected compat.Mode
@@ -89,10 +92,10 @@ func TestNativeDirectTCPS(t *testing.T) {
 			return fmt.Errorf("missing native connection")
 		}
 		selected, ok = compat.ConnectionMode(native)
-		if !ok || (input.Backend != "default" && selected != options.Mode) {
+		if !ok || selected != expected {
 			return fmt.Errorf("unexpected driver")
 		}
 		return nil
 	}))
-	t.Logf("protocol=%s version=%s configured=%s selected=%s role=%s database=%s pdb=%s ordinary=true identity=matched", protocol, version, connector.Mode(), selected, role, open, pdb)
+	t.Logf("protocol=%s version=%s configured=%s selected=%s instance=%s role=%s database=%s pdb=%s ordinary=true identity=matched", protocol, version, connector.Mode(), selected, status, role, open, pdb)
 }

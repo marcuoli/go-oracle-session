@@ -41,7 +41,7 @@ func prepareDirectTCPS(dsn string) (string, *directTCPS, error) {
 	for key, values := range q {
 		name := strings.ToUpper(key)
 		switch name {
-		case "CONNSTR", "SERVER", "UNIX SOCKET", "SID", "SERVICE NAME":
+		case "CONNSTR", "SERVER", "UNIX SOCKET", "SID", "SERVICE NAME", "CID":
 			return "", nil, ErrInvalidDSN
 		case "SSL", "SSL VERIFY":
 			switch strings.ToUpper(values[0]) {
@@ -58,7 +58,13 @@ func prepareDirectTCPS(dsn string) (string, *directTCPS, error) {
 				return "", nil, ErrInvalidDSN
 			}
 			route.timeout = time.Duration(seconds) * time.Second
-		case "WALLET", "WALLET PASSWORD", "INSTANCE NAME":
+		case "INSTANCE NAME", "OS USER":
+			// Both drivers interpolate these values into CONNECT_DATA without
+			// quoting. A direct service cannot accept embedded descriptor fields.
+			if !oraclenet.IsAlias(values[0]) {
+				return "", nil, ErrInvalidDSN
+			}
+		case "WALLET", "WALLET PASSWORD":
 		default:
 			continue
 		}

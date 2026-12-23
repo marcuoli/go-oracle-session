@@ -16,7 +16,7 @@ import (
 )
 
 func TestDirectTCPSConfiguration(t *testing.T) {
-	const dsn = "TcPs://reader:p%40ss%2F%23%2B@[::1]:2484/svc.example?ssl=enabled&SSL+Verify=true&INSTANCE+NAME=i1&connect+timeout=7&fAst+login=true"
+	const dsn = "TcPs://reader:p%40ss%2F%23%2B@[::1]:2484/svc.example?ssl=enabled&SSL+Verify=true&INSTANCE+NAME=i1&OS+USER=synthetic&connect+timeout=7&fAst+login=true"
 	got, err := InspectV2Config(dsn)
 	if err != nil {
 		t.Fatal(err)
@@ -61,6 +61,8 @@ func TestDirectTCPSRejectsAmbiguousOptions(t *testing.T) {
 		"host:2484/svc?SSL=TRUE&ssl=TRUE", "host:2484/svc?SSL=TRUE&SSL=FALSE",
 		"host:2484/svc?SSL%20VERIFY=", "host:2484/svc?connStr=other", "host:2484/svc?sErVeR=host:1521",
 		"host:2484/svc?uNiX+SoCkEt=other", "host:2484/svc?SID=other", "host:2484/svc?SERVICE+NAME=other",
+		"host:2484/svc?cId=%28SID%3Dother%29", "host:2484/svc?INSTANCE+NAME=i1%29%28SID%3Dother",
+		"host:2484/svc?OS%20User=user%29%28SERVICE_NAME%3Dother", "host:2484/svc?instance+name=i1&INSTANCE+NAME=i2",
 		"host:2484/svc?wallet=a&WALLET=b", "host:2484/svc?connect+timeout=2&connection+timeout=3",
 		"host:2484/svc?connect+timeout=-1", "host:2484/svc?SSL=%xx",
 	} {

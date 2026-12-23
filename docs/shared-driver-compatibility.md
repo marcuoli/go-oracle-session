@@ -101,7 +101,9 @@ and full-login policy are independent of the scheme. `InspectV2Config` reports
 controls fast login and does not implement this connector policy.
 
 A direct URL rejects disabled TLS or verification, ambiguous security options,
-a replacement service, SID, additional server, Unix socket or descriptor.
+a replacement service, SID, additional server, Unix socket, descriptor or raw
+`CID`. Service, instance and OS user options accept letters A–Z and a–z,
+digits, underscores, dots and hyphens.
 Each backend attempt may dial once. The native dial callback cannot distinguish
 a TLS redirect from a plaintext one. A redirect therefore fails before a second
 socket is opened. For existing multi-address or redirected services, retain
@@ -111,6 +113,7 @@ transport policy across all hops.
 The opt-in `TestNativeDirectTCPS` test uses one ordinary session to check
 Oracle's network protocol, identity, role and open state. It is scoped to
 a known 18c or newer primary PDB with access to the version and state views.
+The ordinary default-mode control must select V2 on this profile.
 Set `ORACLE_COMPAT_TCPS_STDIN=1` and pass a private JSON object with `DSN`,
 `Backend` (`default`, `v2` or `v3`), `User`, `VersionFull`, `ContainerID` (string)
 and `IdentitySHA256` (hex SHA-256 of the uppercase UTF-8
