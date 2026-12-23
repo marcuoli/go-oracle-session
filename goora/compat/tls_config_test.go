@@ -18,8 +18,12 @@ import (
 
 func TestConnectorUsesCustomTLSConfig(t *testing.T) {
 	certificate, roots := connectorTLSCertificate(t)
-	for _, mode := range []Mode{V2, V3} {
-		t.Run(mode.String(), func(t *testing.T) {
+	for _, tc := range []struct {
+		mode   Mode
+		scheme string
+	}{{V2, "oracle"}, {V3, "oracle"}, {V2, "tcps"}, {V3, "tcps"}} {
+		mode, scheme := tc.mode, tc.scheme
+		t.Run(mode.String()+"/"+scheme, func(t *testing.T) {
 			ctx, cancel := context.WithTimeout(t.Context(), 5*time.Second)
 			defer cancel()
 			listener, err := net.Listen("tcp", "127.0.0.1:0")
@@ -28,7 +32,10 @@ func TestConnectorUsesCustomTLSConfig(t *testing.T) {
 			}
 			defer listener.Close()
 
-			dsn := "oracle://fixture:synthetic@" + listener.Addr().String() + "/fixture?SSL=enable"
+			dsn := scheme + "://fixture:synthetic@" + listener.Addr().String() + "/fixture"
+			if scheme == "oracle" {
+				dsn += "?SSL=enable"
+			}
 			var verified atomic.Int32
 			config := &tls.Config{
 				RootCAs: roots, MinVersion: tls.VersionTLS12, ServerName: "caller.invalid",

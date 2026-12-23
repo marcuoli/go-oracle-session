@@ -125,13 +125,13 @@ func (s *legacyDriverStatement) Close() error {
 	return s.health.fail(s.Stmt.Close())
 }
 
-func newLegacyDriverConnector(dsn string, options Options, tlsConfig *tls.Config) *legacyDriverConnector {
+func newLegacyDriverConnector(dsn string, options Options, tlsConfig *tls.Config, direct *directTCPS) *legacyDriverConnector {
 	factory := func() *legacy.OracleConnector {
 		connector := legacy.NewConnector(dsn).(*legacy.OracleConnector)
 		connector.WithLoginWarningHandler(options.LoginWarningHandler)
 		connector.WithTLSConfig(tlsConfig.Clone())
-		if options.Dialer != nil {
-			connector.Dialer(options.Dialer)
+		if dialer := direct.dialer(options.Dialer); dialer != nil {
+			connector.Dialer(dialer)
 		}
 		return connector
 	}

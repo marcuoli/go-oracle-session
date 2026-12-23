@@ -36,6 +36,9 @@ The shipping module and configured builds require Go 1.27.5. Run `scripts/valida
 
 ## Oracle compatibility
 
+The shared connector supports [direct TCPS URLs](docs/shared-driver-compatibility.md#direct-tcps-urls)
+with certificate and host verification, optional client wallets and an explicit port.
+
 The required connection path uses go-ora's pure Go stack and must remain free of
 Oracle Client installation and shared-library requirements. Existing functional APIs
 remain driver-neutral. The optional goora/compat package ships the explicitly

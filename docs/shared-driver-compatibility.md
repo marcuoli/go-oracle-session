@@ -76,6 +76,46 @@ refusal, and successful physical disposal. A second backend invocation or
 physical dial leaves the original admission error without route recovery proof.
 The configured selection policy still controls backend selection.
 
+## Direct TCPS URLs
+
+Pass a single host, explicit port and service to the compatibility connector.
+The same syntax works with `sql.Open(compat.DriverName, dsn)`. Build the URL
+from private input and keep it out of logs.
+
+```go
+u := url.URL{
+    Scheme: "tcps",
+    Host:   net.JoinHostPort("db.example", "2484"),
+    Path:   "/service.example",
+    User:   url.UserPassword(user, password),
+}
+// For a client wallet, set u.RawQuery = url.Values{"wallet": {directory}}.Encode().
+connector, err := compat.NewConnector(u.String(), compat.Options{})
+```
+
+The connector enables TLS and verifies the certificate chain and addressed
+host. System roots apply by default. The existing wallet or custom TLS
+configuration can supply trust and client certificates. Driver selection
+and full-login policy are independent of the scheme. `InspectV2Config` reports
+`tcps` for a direct endpoint. The standalone `goora.PrepareURL` helper only
+controls fast login and does not implement this connector policy.
+
+A direct URL rejects disabled TLS or verification, ambiguous security options,
+a replacement service, SID, additional server, Unix socket or descriptor.
+Each backend attempt may dial once. The native dial callback cannot distinguish
+a TLS redirect from a plaintext one. A redirect therefore fails before a second
+socket is opened. For existing multi-address or redirected services, retain
+the separately qualified `oracle://` descriptor configuration and verify its
+transport policy across all hops.
+
+The opt-in `TestNativeDirectTCPS` test uses one ordinary session to check
+Oracle's network protocol, identity, role and open state. It is scoped to
+a known 18c or newer primary PDB with access to the version and state views.
+Set `ORACLE_COMPAT_TCPS_STDIN=1` and pass a private JSON object with `DSN`,
+`Backend` (`default`, `v2` or `v3`), `User`, `VersionFull`, `ContainerID` (string)
+and `IdentitySHA256` (hex SHA-256 of the uppercase UTF-8
+`CON_NAME|DB_UNIQUE_NAME`). No legacy database runs this projection automatically.
+
 ## Custom TLS configuration
 
 NewConnectorWithTLSConfig accepts a caller-maintained TLS configuration for a

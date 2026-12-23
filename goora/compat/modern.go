@@ -123,7 +123,7 @@ func (s *modernDriverStatement) Close() error {
 	return s.health.fail(s.Stmt.Close())
 }
 
-func newConfiguredModernConnector(dsn string, options Options, tlsConfig *tls.Config) *modernDriverConnector {
+func newConfiguredModernConnector(dsn string, options Options, tlsConfig *tls.Config, direct *directTCPS) *modernDriverConnector {
 	native := func() *modern.OracleConnector {
 		connector := modern.NewConnector(dsn).(*modern.OracleConnector)
 		connector.WithLoginWarningHandler(options.LoginWarningHandler)
@@ -135,8 +135,8 @@ func newConfiguredModernConnector(dsn string, options Options, tlsConfig *tls.Co
 			// Automatic can reach V3 only after V2's clean initial crypto rejection.
 			connector.WithStrictCryptoFallback()
 		}
-		if options.Dialer != nil {
-			connector.Dialer(options.Dialer)
+		if dialer := direct.dialer(options.Dialer); dialer != nil {
+			connector.Dialer(dialer)
 		}
 		return connector
 	}

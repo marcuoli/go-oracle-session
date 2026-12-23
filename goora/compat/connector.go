@@ -31,6 +31,9 @@ type Connector struct {
 // Omitting Mode uses Automatic. V2 removes FAST LOGIN and V3 enforces full
 // login. Other URL values and identity are preserved. Configure caller options
 // before concurrent use.
+// Direct tcps://host:port/service URLs require verified TLS and a single endpoint.
+// Conflicting options return ErrInvalidDSN. Use an Oracle descriptor when
+// listener redirects or multiple addresses are required.
 func NewConnector(dsn string, options Options) (*Connector, error) {
 	return newConnector(dsn, options, nil)
 }
@@ -41,7 +44,8 @@ func NewConnector(dsn string, options Options) (*Connector, error) {
 // connection. Keep referenced trust material and callbacks safe for concurrent
 // use. The supplied config takes precedence over DSN SSL VERIFY and the
 // driver's wallet-derived TLS settings. The Oracle Net driver uses the
-// addressed host as the TLS server name.
+// addressed host as the TLS server name. Direct tcps:// URLs require
+// InsecureSkipVerify to be false.
 func NewConnectorWithTLSConfig(dsn string, options Options, config *tls.Config) (*Connector, error) {
 	return newConnector(dsn, options, config.Clone())
 }
@@ -53,20 +57,27 @@ func newConnector(dsn string, options Options, tlsConfig *tls.Config) (*Connecto
 	default:
 		return nil, ErrInvalidOptions
 	}
+	dsn, direct, err := prepareDirectTCPS(dsn)
+	if err != nil {
+		return nil, err
+	}
+	if direct != nil && tlsConfig != nil && tlsConfig.InsecureSkipVerify {
+		return nil, ErrInvalidOptions
+	}
 	c := &Connector{mode: options.Mode, owner: &compatibilityDriver{options: options, tlsConfig: tlsConfig}}
 	if options.Mode != V3 {
 		prepared, err := prepareDSN(dsn, V2)
 		if err != nil {
 			return nil, err
 		}
-		c.legacy = newLegacyDriverConnector(prepared, options, tlsConfig)
+		c.legacy = newLegacyDriverConnector(prepared, options, tlsConfig, direct)
 	}
 	if options.Mode != V2 {
 		prepared, err := prepareDSN(dsn, V3)
 		if err != nil {
 			return nil, err
 		}
-		c.modern = newConfiguredModernConnector(prepared, options, tlsConfig)
+		c.modern = newConfiguredModernConnector(prepared, options, tlsConfig, direct)
 	}
 	return c, nil
 }

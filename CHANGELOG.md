@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Accept direct, verified TLS connections using `tcps://host:port/service` in the shared Oracle connector (#121).
+
 - Use guarded Automatic selection when the compatibility mode is omitted. Explicit V2 still selects V2 only and has a distinct nonzero mode value (#120).
 
 - Attest read-only listener refusals in Automatic mode when admission used exactly one V2 attempt and one cleartext TCP socket on Windows (#118).

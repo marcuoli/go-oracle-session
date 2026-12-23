@@ -10,7 +10,8 @@ import (
 
 // V2Endpoint describes one configured endpoint in the order supplied by V2.
 type V2Endpoint struct {
-	// Protocol is lower case and defaults to tcp when the endpoint omits it.
+	// Protocol is lower case. Direct tcps:// endpoints report tcps.
+	// Ordinary driver URLs default to tcp when the endpoint omits it.
 	Protocol string
 	Host     string
 	Port     int
@@ -32,6 +33,16 @@ type V2ConfigSnapshot struct {
 // it returns a zero snapshot and the original parser error for the caller to
 // redact as needed.
 func InspectV2Config(dsn string) (V2ConfigSnapshot, error) {
+	dsn, direct, err := prepareDirectTCPS(dsn)
+	if err != nil {
+		return V2ConfigSnapshot{}, err
+	}
+	if direct != nil {
+		dsn, err = prepareDSN(dsn, V2)
+		if err != nil {
+			return V2ConfigSnapshot{}, err
+		}
+	}
 	config, err := configurations.ParseConfig(dsn)
 	if err != nil {
 		return V2ConfigSnapshot{}, err
@@ -39,7 +50,9 @@ func InspectV2Config(dsn string) (V2ConfigSnapshot, error) {
 	endpoints := make([]V2Endpoint, len(config.Servers))
 	for i, server := range config.Servers {
 		protocol := strings.ToLower(server.Protocol)
-		if protocol == "" {
+		if direct != nil {
+			protocol = "tcps"
+		} else if protocol == "" {
 			protocol = "tcp"
 		}
 		endpoints[i] = V2Endpoint{Protocol: protocol, Host: server.Addr, Port: server.Port}
