@@ -106,7 +106,8 @@ func TestDirectTCPSHandshake(t *testing.T) {
 			name, host string
 			roots      *x509.CertPool
 		}{
-			{"untrusted", "127.0.0.1", nil},
+			{"system-roots", "127.0.0.1", nil},
+			{"untrusted", "127.0.0.1", x509.NewCertPool()},
 			{"mismatch", "wrong.invalid", roots},
 			{"redirect", "127.0.0.1", roots},
 		} {
@@ -159,6 +160,13 @@ func TestDirectTCPSHandshake(t *testing.T) {
 					t.Fatal("timed out waiting for test listener")
 				}
 				switch tc.name {
+				case "system-roots":
+					// Platform verifiers can classify the same untrusted certificate
+					// differently. The empty Go pool below isolates the authority error.
+					var verification *tls.CertificateVerificationError
+					if !errors.As(err, &verification) || peerErr == nil {
+						t.Fatalf("system verification failure: %v, peer: %v", err, peerErr)
+					}
 				case "untrusted":
 					var unknown x509.UnknownAuthorityError
 					if !errors.As(err, &unknown) || peerErr == nil {
